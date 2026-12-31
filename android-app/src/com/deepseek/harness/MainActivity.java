@@ -1549,43 +1549,162 @@ public class MainActivity extends Activity {
 
     /** 默认插件规格：与维护者在 Desktop 上装的 `dsh plugin add github:blue-soda/ds-harness-remote` 一致。 */
     private static final String DEFAULT_PLUGIN_SPEC = "github:blue-soda/ds-harness-remote";
-    /** 包名（用于判断是否已装进 profile）。 */
+    /** 内置目录名（payload 里 ds-harness-remote/ 的目录名）。 */
     private static final String DEFAULT_PLUGIN_NAME = "ds-harness-remote";
+    /** 发布包在 profile 里的正式包名 / 插件页显示名。 */
+    private static final String DEFAULT_PLUGIN_PACKAGE = "@blue-soda/dsh-remote";
     private static final String KEY_PLUGIN_TRIES = "default_plugin_tries";
     /** 最多自动尝试几次（跨启动累计）；之后不再自动重试，避免每次开机白等。 */
     private static final int DEFAULT_PLUGIN_MAX_TRIES = 3;
     private volatile boolean defaultPluginBusy = false;
 
     /**
-     * v1.21：内置插件注册（**同步**，必须在引擎启动前完成）。
+     * v1.26.1：把内置 remote 安装为 profile 的普通依赖，使它在 DSH 插件页可见、可管理，
+     * 并确保旧版本被内置版本替换（用户手动安装的更新版本保留）。
      *
-     * 内置包在 payload 里（构建期 vendor 到 DSH 的 bundle 解析根
-     * `dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/ds-harness-remote`），
-     * 但还要把它写进 profile 的 `dsh.profile.bundles`，DSH 才会把它组合进插件树
-     * （dsh-base / dsh-web-app 也是这样列着的）。这一步只是改一个小 JSON，秒级完成。
+     * 内置包在 payload 的 profiles/web/node_modules/ds-harness-remote（构建期 vendor，含
+     * node_modules）。DSH 插件页的“已安装”列表来自 profile 的 dependencies，不会列出仅挂在
+     * bundles 里的目录；因此这里把它复制到 node_modules/@blue-soda/dsh-remote，并写入
+     * dependencies 与 dsh.profile.bundles。复制是版本感知的：
+     *   · 已装版本 >= 内置版本 → 保留，只在缺少依赖/bundle 时补登记；
+     *   · 已装版本 < 内置版本或缺失 → 用内置版本覆盖；
+     *   · 复制失败 → 退回只挂内置 ds-harness-remote bundle，保证 remote 仍可用。
+     * 这一步必须在引擎启动前完成。
      */
-    private void ensureDefaultPluginRegisteredSync(File payload) {
+    private void ensureDefaultRemoteInstalledSync(File payload) {
         try {
-            File vendored = new File(payload,
-                    "dshhome/profiles/web/node_modules/" + DEFAULT_PLUGIN_NAME);
-            if (!vendored.isDirectory()) return;   // 没有内置包（旧 APK）→ 交给联网安装兜底
-            File pkg = new File(payload, "dshhome/profiles/web/package.json");
+            File profileDir = new File(payload, "dshhome/profiles/web");
+            File seed = new File(profileDir, "node_modules/" + DEFAULT_PLUGIN_NAME);
+            if (!seed.isDirectory()) return;
+            String seedVersion = readPackageVersion(seed);
+            if (seedVersion == null || seedVersion.isEmpty()) return;
+            File scoped = new File(profileDir, "node_modules/" + DEFAULT_PLUGIN_PACKAGE);
+            boolean installed = ensureRemoteProfilePackage(seed, scoped, seedVersion);
+            File pkg = new File(profileDir, "package.json");
             String txt = readFileText(pkg);
             if (txt == null || txt.isEmpty()) return;
-            if (txt.contains("\"" + DEFAULT_PLUGIN_NAME + "\"")) return;   // 已注册，别重复写
             org.json.JSONObject o = new org.json.JSONObject(txt);
+            org.json.JSONObject deps = o.optJSONObject("dependencies");
+            if (deps == null) { deps = new org.json.JSONObject(); o.put("dependencies", deps); }
             org.json.JSONObject dsh = o.optJSONObject("dsh");
             if (dsh == null) { dsh = new org.json.JSONObject(); o.put("dsh", dsh); }
             org.json.JSONObject prof = dsh.optJSONObject("profile");
             if (prof == null) { prof = new org.json.JSONObject(); dsh.put("profile", prof); }
             org.json.JSONArray arr = prof.optJSONArray("bundles");
             if (arr == null) { arr = new org.json.JSONArray(); prof.put("bundles", arr); }
-            arr.put(DEFAULT_PLUGIN_NAME);
-            writeFileText(pkg, o.toString(2) + "\n");
-            Log.i(TAG, "default plugin: 已注册到 profile bundles（内置包，无需联网安装）");
+            if (installed) {
+                String installedVersion = readPackageVersion(scoped);
+                if (installedVersion == null || installedVersion.isEmpty()) installedVersion = seedVersion;
+                deps.put(DEFAULT_PLUGIN_PACKAGE, installedVersion);
+                removeBundle(arr, DEFAULT_PLUGIN_NAME);
+                addBundle(arr, DEFAULT_PLUGIN_PACKAGE);
+            } else {
+                addBundle(arr, DEFAULT_PLUGIN_NAME);
+            }
+            String out = o.toString(2) + "\n";
+            if (!out.equals(txt)) {
+                writeFileText(pkg, out);
+                Log.i(TAG, "remote plugin profile: " + (installed
+                        ? "installed " + DEFAULT_PLUGIN_PACKAGE + " " + deps.optString(DEFAULT_PLUGIN_PACKAGE)
+                        : "built-in fallback"));
+            }
         } catch (Throwable t) {
-            Log.w(TAG, "default plugin: 注册到 profile 失败", t);
+            Log.w(TAG, "remote plugin profile install failed", t);
         }
+    }
+
+    private boolean ensureRemoteProfilePackage(File seed, File scoped, String seedVersion) {
+        try {
+            if (isSymlink(scoped)) {
+                // 只删链接本身；deleteRecursive 会跟随目录链接，绝不能用于这里。
+                if (!scoped.delete()) return false;
+            } else if (scoped.exists()) {
+                String installed = readPackageVersion(scoped);
+                if (installed != null && !installed.isEmpty() && compareVersions(installed, seedVersion) >= 0) {
+                    return true;
+                }
+                deleteRecursive(scoped);
+            }
+            File parent = scoped.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) return false;
+            // 先复制到临时目录再改名，避免半棵树被当成“已安装 0.6.3”。
+            File tmp = new File(parent, "dsh-remote.dsh-install");
+            deleteRecursive(tmp);
+            copyTree(seed, tmp);
+            if (!tmp.renameTo(scoped)) {
+                deleteRecursive(tmp);
+                return false;
+            }
+            String installed = readPackageVersion(scoped);
+            return installed != null && !installed.isEmpty();
+        } catch (Throwable t) {
+            Log.w(TAG, "remote plugin profile copy failed", t);
+            try { deleteRecursive(new File(scoped.getParentFile(), "dsh-remote.dsh-install")); } catch (Throwable ignored) {}
+            return false;
+        }
+    }
+
+    private void copyTree(File src, File dst) throws IOException {
+        if (src.isDirectory()) {
+            if (!dst.exists() && !dst.mkdirs()) throw new IOException("mkdir failed: " + dst);
+            File[] kids = src.listFiles();
+            if (kids != null) for (File kid : kids) copyTree(kid, new File(dst, kid.getName()));
+        } else {
+            File parent = dst.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IOException("mkdir failed: " + parent);
+            copyFile(src, dst);
+        }
+    }
+
+    private String readPackageVersion(File dir) {
+        try {
+            String txt = readFileText(new File(dir, "package.json"));
+            if (txt == null) return null;
+            return new org.json.JSONObject(txt).optString("version", "");
+        } catch (Throwable t) { return null; }
+    }
+
+    private static void addBundle(org.json.JSONArray arr, String name) {
+        for (int i = 0; i < arr.length(); i++) if (name.equals(arr.optString(i))) return;
+        arr.put(name);
+    }
+
+    private static void removeBundle(org.json.JSONArray arr, String name) {
+        boolean found = false;
+        for (int i = 0; i < arr.length(); i++) if (name.equals(arr.optString(i))) { found = true; break; }
+        if (!found) return;
+        org.json.JSONArray next = new org.json.JSONArray();
+        for (int i = 0; i < arr.length(); i++) {
+            String v = arr.optString(i, "");
+            if (!name.equals(v) && v.length() > 0) next.put(v);
+        }
+        while (arr.length() > 0) arr.remove(0);
+        for (int i = 0; i < next.length(); i++) arr.put(next.optString(i));
+    }
+
+    private static int compareVersions(String a, String b) {
+        if (a == null) return -1;
+        if (b == null) return 1;
+        String[] ap = a.trim().split("-", 2);
+        String[] bp = b.trim().split("-", 2);
+        int cmp = compareVersionCore(ap[0], bp[0]);
+        if (cmp != 0) return cmp;
+        if (ap.length == 1 && bp.length == 1) return 0;
+        if (ap.length == 1) return 1;
+        if (bp.length == 1) return -1;
+        return ap[1].compareTo(bp[1]);
+    }
+
+    private static int compareVersionCore(String a, String b) {
+        String[] as = a.split("\\.");
+        String[] bs = b.split("\\.");
+        for (int i = 0; i < 3; i++) {
+            int av = 0, bv = 0;
+            try { if (i < as.length) av = Integer.parseInt(as[i].trim()); } catch (Throwable ignored) {}
+            try { if (i < bs.length) bv = Integer.parseInt(bs[i].trim()); } catch (Throwable ignored) {}
+            if (av != bv) return av < bv ? -1 : 1;
+        }
+        return 0;
     }
 
     /**
@@ -1645,8 +1764,8 @@ public class MainActivity extends Activity {
      * v1.21：把默认插件装进 profile（等价于维护者手敲的
      * `dsh plugin --profile web add github:blue-soda/ds-harness-remote`）。
      *
-     * ⚠ 这是**兜底路径**：正常情况下插件已在构建期内置（见 build.sh 的 vendor 段 +
-     * {@link #ensureDefaultPluginRegisteredSync}），本方法会直接跳过、不联网。
+     * ⚠ 这是**兜底路径**：正常情况下插件会在引擎启动前被安装为 profile 依赖（见 build.sh 的
+     * vendor 段 + {@link #ensureDefaultRemoteInstalledSync}），本方法会直接跳过、不联网。
      * 只有内置包缺失（例如极旧 APK 升上来）才会真的走 pnpm 安装 —— 而实测那条路在 Android 上
      * 有多处坑（git 调用报 realpath、pnpm 默认 ssh、git-hosted 需 allowBuilds），
      * 所以保留但不指望它。
@@ -3789,9 +3908,9 @@ public class MainActivity extends Activity {
                     }
                     if (isDestroyed() || isFinishing() || engineStartAborted) return;
                     startNotifyServer();
-                    // v1.21：默认插件 —— 先把内置包注册进 profile（同步、秒级，必须在引擎启动前完成），
-                    // 再另起线程跑"联网安装"兜底（内置包在时它会直接跳过）。
-                    ensureDefaultPluginRegisteredSync(payload);
+                    // v1.26.1：先把内置 remote 安装/升级为 profile 的普通依赖（插件页可见、可管理），
+                    // 再打 Android 兼容补丁；最后保留旧版“联网安装”兜底（内置包在时它会直接跳过）。
+                    ensureDefaultRemoteInstalledSync(payload);
                     patchInstalledRemotePlugin(payload);
                     ensureDefaultPluginsAsync(payload);
                     // v1.21：Android 上内核解析不出系统 Documents 目录 → 默认工作区永远建不出来

@@ -7,7 +7,8 @@
 - 从本机 `ds-harness-remote` 源码仓库的 `packages/plugin` 构建产物替换内置包；包含 DSH 0.4.0-rc.2 适配，并移除 Android 客户端（Android 端继续作为 Host）。
 - npm 上 0.6.3 当时仍在传播（`npm view` 仍为 0.6.2），因此本版用本地 0.6.3 构建产物。
 - 替换后重新打 Android 的 `webServer` 注入补丁；`tools/test-kernel.mjs` 会检查该补丁是否还在。
-- 真机验证：profile 中此前通过插件管理页安装的 `@blue-soda/dsh-remote` 0.6.1 会优先于内置包加载；测试时把 0.6.1 从 profile 的依赖/bundles 移除后，内置 0.6.3 成功加载（Remote 侧栏/面板可用、host identity ready、无 WebServer 注入错误）。0.6.1 文件保留在 node_modules 作为回退。
+- 真机复核：profile 中此前通过插件管理页安装的 `@blue-soda/dsh-remote` 0.6.1 会优先于内置包加载；仅从依赖/bundles 移除仍不够，因为 `cordis.patch.yml` 的 `id: ds-harness-remote` 条目和 `node_modules/@blue-soda/dsh-remote` 目录还在。1.26.1 起 App 启动时把内置包安装/升级为 profile 的 `@blue-soda/dsh-remote` 依赖（旧版本覆盖、用户更新版本保留），并写入 `dependencies`/`bundles`，所以插件页可见且远端上报正确版本。
+- 真机 1.26.1 复验：从旧 0.6.1 profile 覆盖安装后启动，自动升级为 0.6.3，插件页显示 v0.6.3 且可停用/设置，Remote 已授权在线。
 
 ## 已验证 / 未验证（2026-10-05，模拟器 community）
 

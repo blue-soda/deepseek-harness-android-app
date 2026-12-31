@@ -33,9 +33,7 @@ vendor/ds-harness-remote/       # 就是 npm 包根（package.json 在这一层�
 （`dsh plugin add` 也是装到那儿）；放到 DSH 树里引擎会报
 `<插件名> (<插件名>): failed to import`。
 
-App 侧还负责把插件名写进 `profiles/web/package.json` 的 `dsh.profile.bundles`
-（见 `MainActivity.ensureDefaultPluginRegisteredSync`，幂等、引擎启动前完成）——
-DSH 只有看到它在 bundles 里才会组合进插件树。
+App 侧在引擎启动前把内置包复制到 profile 的 `node_modules/@blue-soda/dsh-remote`（已装版本更旧或缺失时用内置版本覆盖，用户安装的更新版本保留），并把 `@blue-soda/dsh-remote` 写入 `profiles/web/package.json` 的 `dependencies` 与 `dsh.profile.bundles`（见 `MainActivity.ensureDefaultRemoteInstalledSync`）——这样 remote 会出现在 DSH 插件页并可管理，而不只是作为不可见的 bundle 挂在 profile 里。
 
 ## Android 兼容改动
 
