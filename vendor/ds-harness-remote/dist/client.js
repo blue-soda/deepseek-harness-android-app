@@ -137,9 +137,11 @@
   }
 
   // src/client.ts
-  var clientModuleId = "@blue-soda/dsh-remote", pendingWorkspaceSelectionKey = "dsh-remote:pending-workspace-selection", deepSeekWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAACVBMVEUAAADy8vXx8fUsA3vyAAAAAXRSTlMAQObYZgAAAOxJREFUWMPtlsEOwyAMQxP+/6OnTZMGxHGcot3wDYgfhkJbs6urprzveGtu9d1NgEdto8w93GuA7zPS2RFg7ynsCOAokbtAmLr2YaeKgJ6fxpT8jCAC0qSqPyNoO5DXdvyouj4ClFAdYaDxK09uiBDCIYBf6CxLesnR0uF2pG+JmhCqrUb0AOvjjoQaYDTCEAAgMg5grhAeAQIB+/M15IcKlnUIp4CkTCd0AKb4zVsRSJVGYEVzT0agK107IMGMEurvromEpaX4wzk/IKw378kq4LafED6Oowxfk7AP2q8W16EdM3p29Eyvrv6vF0WIBfBziKyCAAAAAElFTkSuQmCC", gptWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEX////v7+++wMf////s7O3k5OTExcrX2Ny6vMTv8PPW19yXmqRqboJmaHd3eoaqrLPs7fGMjpfb3eKlpq1eYXOxs7pWWWd+gY5HSVdRVGVub3k+QU74+Pg4OkcvMT1ISlUoKjUiIy4fICueoKkaGyUSFB21Bp+qAAAAAXRSTlMAQObYZgAABChJREFUWMPtl916qjoQhlsdEwIECEgMYCBxx/u/xT1DrFUL1LO1DtY8LSLJvPnmB4gfH//sr7TPDfvdebf/xXZbkE/4zZ0MVhGHd9zJDsv+7F3//Z69tT5wljAu3tXw+TIlzXKJlhflYmJ+5uF5WpWhb54X+C/zZCmT2wJA4dJZwus0UYjIGqWyMhVbEp4yKNRRqlv0opW5PJLJ4rFJXvP4JKDRMqturBZjkMVJFYjR6iHQDQDI4+k2k51wZbWrqwp4mR/1CVYATyko9TFGxBUqL5IvMbXSWt0T8bkGgFLqgqZBI/Uxbx5UAxLaNcCNLBpttM7wbCc1pmJOpWAsDtey68UaQMyrFgb9uxLPjqg3+nGluyKN0XUdWw0BJ0NvTFFqgzpr9J+Dh4w0Ga1qkqBNswagxdRgFPAbgHRQG5jumGWyMxrTIaRRa4AzFs0YrNMXgI4MJWnsKYFhGNMnIh/mBOPsV8CZBFjN9w8ArowxnZzDr5IcvxTaKpxJCVsoI3SWysz1UM4AqQdzlCgho1IKrK+x1mKFzisANtgEU8E7GwHDgOqxe4w9tnM166wbaA2xBMBLrTWcAGYGdCiYVUJUrMCF+7l6gklrW1RwPi8ByjuActANqhKzVWoYrFGcCFzbDgNaBrTWpncFQMcI2DfWoAiDqRCiHcYM/ZdCEKkZqfR8spj4F0CiJjv2gHL6URNoCQDaYacL6O1oFDO2eQDUFP7AKdCRdC4CRDZaNifbjA41l/uYb/SZMAFNTBGzY7sG4J2jTsJgToOzIzXF3HZqBpSOAGduXbkGEKV1OqVGqRJpRxtvwbSw5IqAiUJItwBCOT9R32FCGo3nCkAN3t0UTBRC6zDONcBeOee9pr4T+ASbnDOdc5OmtREwEEB5w8Wqgt4bOV5c7Lt9iiK8zdP/IsBbutUGX4gNwEVCqd3FUt/xYnRWt7BvPBYQjwjAGXa3ASguHVAZ/WXKlA3eZDX1wRegFsr7E2wAlB9xFbx/7MV70kFT8aqNgLL3F8nFBmA3hrn/IJHjKJOK2oj1WI4Z4FzwN/81AOhgYD6v2xbIvaZIurLC9AfvB1WLTYAoXejF1xeBL5cpBIyEbmxkZymIXwDQh1BAfOrhI1lfwtgz8tozF5T4ttf3+32AyxC6klwAgw/YVTHpoK82xYt3wLP/Bw4AAI4D7/01TLKXBj9NEz2wEuGiKpoy68S/FwCLMQAZ3gXhihaCa25vQo6RyToOz9PE6wYjJgGi1YnqZX8qMIK+TDlnargGzSv4NvFjlwXf/nfLLMrAB4O/Xl3BH0d+RIASFgDA8IYMIXgr2+cBsbDdPSwAAHjSZFmb3txETCKIxc0uWwI8rxsLJcTiVndNwyMgKljbbNN2/zcEAja2+4RgIDYN2Bu/WtAOaEodnu2dnzz/7I/Y/w/LaEcX/MdfAAAAAElFTkSuQmCC", ENABLED_QR_PROVIDERS = ["github"], QR_LOGIN_ENABLED = !1, defaultQrProvider = ENABLED_QR_PROVIDERS[0] ?? "wechat";
-  function isEnabledQrProvider(provider) {
-    return ENABLED_QR_PROVIDERS.includes(provider);
+  var clientModuleId = "@blue-soda/dsh-remote", pendingWorkspaceSelectionKey = "dsh-remote:pending-workspace-selection", deepSeekWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAACVBMVEUAAADy8vXx8fUsA3vyAAAAAXRSTlMAQObYZgAAAOxJREFUWMPtlsEOwyAMQxP+/6OnTZMGxHGcot3wDYgfhkJbs6urprzveGtu9d1NgEdto8w93GuA7zPS2RFg7ynsCOAokbtAmLr2YaeKgJ6fxpT8jCAC0qSqPyNoO5DXdvyouj4ClFAdYaDxK09uiBDCIYBf6CxLesnR0uF2pG+JmhCqrUb0AOvjjoQaYDTCEAAgMg5grhAeAQIB+/M15IcKlnUIp4CkTCd0AKb4zVsRSJVGYEVzT0agK107IMGMEurvromEpaX4wzk/IKw378kq4LafED6Oowxfk7AP2q8W16EdM3p29Eyvrv6vF0WIBfBziKyCAAAAAElFTkSuQmCC", gptWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEX////v7+++wMf////s7O3k5OTExcrX2Ny6vMTv8PPW19yXmqRqboJmaHd3eoaqrLPs7fGMjpfb3eKlpq1eYXOxs7pWWWd+gY5HSVdRVGVub3k+QU74+Pg4OkcvMT1ISlUoKjUiIy4fICueoKkaGyUSFB21Bp+qAAAAAXRSTlMAQObYZgAABChJREFUWMPtl916qjoQhlsdEwIECEgMYCBxx/u/xT1DrFUL1LO1DtY8LSLJvPnmB4gfH//sr7TPDfvdebf/xXZbkE/4zZ0MVhGHd9zJDsv+7F3//Z69tT5wljAu3tXw+TIlzXKJlhflYmJ+5uF5WpWhb54X+C/zZCmT2wJA4dJZwus0UYjIGqWyMhVbEp4yKNRRqlv0opW5PJLJ4rFJXvP4JKDRMqturBZjkMVJFYjR6iHQDQDI4+k2k51wZbWrqwp4mR/1CVYATyko9TFGxBUqL5IvMbXSWt0T8bkGgFLqgqZBI/Uxbx5UAxLaNcCNLBpttM7wbCc1pmJOpWAsDtey68UaQMyrFgb9uxLPjqg3+nGluyKN0XUdWw0BJ0NvTFFqgzpr9J+Dh4w0Ga1qkqBNswagxdRgFPAbgHRQG5jumGWyMxrTIaRRa4AzFs0YrNMXgI4MJWnsKYFhGNMnIh/mBOPsV8CZBFjN9w8ArowxnZzDr5IcvxTaKpxJCVsoI3SWysz1UM4AqQdzlCgho1IKrK+x1mKFzisANtgEU8E7GwHDgOqxe4w9tnM166wbaA2xBMBLrTWcAGYGdCiYVUJUrMCF+7l6gklrW1RwPi8ByjuActANqhKzVWoYrFGcCFzbDgNaBrTWpncFQMcI2DfWoAiDqRCiHcYM/ZdCEKkZqfR8spj4F0CiJjv2gHL6URNoCQDaYacL6O1oFDO2eQDUFP7AKdCRdC4CRDZaNifbjA41l/uYb/SZMAFNTBGzY7sG4J2jTsJgToOzIzXF3HZqBpSOAGduXbkGEKV1OqVGqRJpRxtvwbSw5IqAiUJItwBCOT9R32FCGo3nCkAN3t0UTBRC6zDONcBeOee9pr4T+ASbnDOdc5OmtREwEEB5w8Wqgt4bOV5c7Lt9iiK8zdP/IsBbutUGX4gNwEVCqd3FUt/xYnRWt7BvPBYQjwjAGXa3ASguHVAZ/WXKlA3eZDX1wRegFsr7E2wAlB9xFbx/7MV70kFT8aqNgLL3F8nFBmA3hrn/IJHjKJOK2oj1WI4Z4FzwN/81AOhgYD6v2xbIvaZIurLC9AfvB1WLTYAoXejF1xeBL5cpBIyEbmxkZymIXwDQh1BAfOrhI1lfwtgz8tozF5T4ttf3+32AyxC6klwAgw/YVTHpoK82xYt3wLP/Bw4AAI4D7/01TLKXBj9NEz2wEuGiKpoy68S/FwCLMQAZ3gXhihaCa25vQo6RyToOz9PE6wYjJgGi1YnqZX8qMIK+TDlnargGzSv4NvFjlwXf/nfLLMrAB4O/Xl3BH0d+RIASFgDA8IYMIXgr2+cBsbDdPSwAAHjSZFmb3txETCKIxc0uWwI8rxsLJcTiVndNwyMgKljbbNN2/zcEAja2+4RgIDYN2Bu/WtAOaEodnu2dnzz/7I/Y/w/LaEcX/MdfAAAAAElFTkSuQmCC";
+  function remoteBrowserContext() {
+    if (typeof document > "u") return;
+    let read = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content")?.trim() ?? "", hostId = read("dsh-remote-host-id"), hostName = read("dsh-remote-host-name");
+    return hostId === "" || hostName === "" ? void 0 : { hostId, hostName };
   }
   function storedWorkspaceSelection() {
     let raw = window.sessionStorage.getItem(pendingWorkspaceSelectionKey);
@@ -287,6 +289,18 @@
     remoteEntry: "Remote",
     remoteTitle: "Open a remote workspace",
     remoteDescription: "Choose one of your Hosts, then select a working directory. The Harness interface stays on this device.",
+    remoteWebTitle: "Browser workspace",
+    remoteWebRefresh: "Retry",
+    remoteWebLoading: "Creating link\u2026",
+    remoteWebQrAlt: "QR code for the browser workspace",
+    remoteWebCopy: "Copy link",
+    remoteWebCopied: "Copied",
+    remoteWebOpen: "Open in browser",
+    remoteWebInstallHint: "Open it on your phone, then install it as an app.",
+    remoteWebRotate: "Regenerate",
+    remoteWebRotateConfirm: "Old links stop working.",
+    remoteWebCopyFailed: "Could not copy the link.",
+    browserWorkspaceConnected: "Connected to {name} Host",
     chooseHost: "Host",
     chooseDirectory: "Working directory",
     selectHostHint: "Select an online Host to browse its directories.",
@@ -562,6 +576,18 @@
     remoteEntry: "Remote",
     remoteTitle: "\u6253\u5F00\u8FDC\u7AEF\u5DE5\u4F5C\u533A",
     remoteDescription: "\u9009\u62E9\u60F3\u8981\u8FDE\u63A5\u4E3B\u673A\u548C\u5DE5\u4F5C\u76EE\u5F55\u3002",
+    remoteWebTitle: "\u6D4F\u89C8\u5668\u5DE5\u4F5C\u533A",
+    remoteWebRefresh: "\u91CD\u8BD5",
+    remoteWebLoading: "\u6B63\u5728\u751F\u6210\u94FE\u63A5\u2026",
+    remoteWebQrAlt: "\u6D4F\u89C8\u5668\u5DE5\u4F5C\u533A\u4E8C\u7EF4\u7801",
+    remoteWebCopy: "\u590D\u5236\u94FE\u63A5",
+    remoteWebCopied: "\u5DF2\u590D\u5236",
+    remoteWebOpen: "\u5728\u6D4F\u89C8\u5668\u4E2D\u6253\u5F00",
+    remoteWebInstallHint: "\u5728\u624B\u673A\u4E0A\u6253\u5F00\u540E\u53EF\u5B89\u88C5\u4E3A\u5E94\u7528\u3002",
+    remoteWebRotate: "\u91CD\u65B0\u751F\u6210",
+    remoteWebRotateConfirm: "\u65E7\u94FE\u63A5\u5C06\u5931\u6548\u3002",
+    remoteWebCopyFailed: "\u590D\u5236\u94FE\u63A5\u5931\u8D25\u3002",
+    browserWorkspaceConnected: "\u5DF2\u8FDE\u63A5 {name} Host",
     chooseHost: "\u4E3B\u673A",
     chooseDirectory: "\u5DE5\u4F5C\u76EE\u5F55",
     selectHostHint: "\u9009\u62E9\u4E00\u53F0\u5728\u7EBF\u4E3B\u673A\u4EE5\u6D4F\u89C8\u5176\u76EE\u5F55\u3002",
@@ -891,6 +917,120 @@
         "sessions",
         "uiWorkspace"
       ];
+      function RemoteWebAccess(props) {
+        let { t, onClose } = props, [link, setLink] = React.useState(void 0), [busy, setBusy] = React.useState(!1), [error, setError] = React.useState(void 0), [copied, setCopied] = React.useState(!1), [confirmRotate, setConfirmRotate] = React.useState(!1), load = React.useCallback(async (rotate = !1) => {
+          setBusy(!0), setError(void 0), setCopied(!1);
+          try {
+            let next = await props.control(
+              "remoteWeb.link",
+              rotate ? { rotate: !0 } : void 0
+            );
+            setLink(next);
+          } catch (reason) {
+            rotate && setLink(void 0), setError(remoteErrorMessage(reason, t));
+          } finally {
+            setBusy(!1), setConfirmRotate(!1);
+          }
+        }, [props.control, t]);
+        React.useEffect(() => {
+          load(!1);
+        }, [load]), React.useEffect(() => {
+          let closeOnEscape = (event) => {
+            event.key === "Escape" && (event.stopImmediatePropagation(), onClose());
+          };
+          return document.addEventListener("keydown", closeOnEscape, !0), () => document.removeEventListener("keydown", closeOnEscape, !0);
+        }, [onClose]);
+        let copy = async () => {
+          if (link !== void 0)
+            try {
+              await navigator.clipboard.writeText(link.url), setCopied(!0), window.setTimeout(() => setCopied(!1), 1800);
+            } catch {
+              setError(t("remoteWebCopyFailed"));
+            }
+        }, closeOnBackdrop = (event) => {
+          event.target === event.currentTarget && onClose();
+        }, content = link === void 0 ? React.createElement(
+          "div",
+          { className: "dshRemoteWebLoading", role: "status" },
+          busy ? t("remoteWebLoading") : React.createElement("button", {
+            type: "button",
+            className: "dshRemoteWebRefresh",
+            onClick: () => void load(!1)
+          }, t("remoteWebRefresh"))
+        ) : React.createElement(
+          "div",
+          { className: "dshRemoteWebBody" },
+          React.createElement("img", { className: "dshRemoteWebQr", src: link.qrDataUrl, alt: t("remoteWebQrAlt") }),
+          React.createElement(
+            "div",
+            { className: "dshRemoteWebDetails" },
+            React.createElement("code", { className: "dshRemoteWebUrl" }, link.url),
+            React.createElement(
+              "div",
+              { className: "dshRemoteWebActions" },
+              React.createElement("button", {
+                type: "button",
+                disabled: busy,
+                onClick: () => void copy()
+              }, t(copied ? "remoteWebCopied" : "remoteWebCopy")),
+              React.createElement("a", {
+                href: link.url,
+                target: "_blank",
+                rel: "noreferrer"
+              }, t("remoteWebOpen"))
+            ),
+            confirmRotate ? React.createElement(
+              "div",
+              { className: "dshRemoteWebConfirm", role: "alert" },
+              React.createElement("span", null, t("remoteWebRotateConfirm")),
+              React.createElement("button", {
+                type: "button",
+                disabled: busy,
+                onClick: () => setConfirmRotate(!1)
+              }, t("cancel")),
+              React.createElement("button", {
+                type: "button",
+                className: "isDanger",
+                disabled: busy,
+                onClick: () => void load(!0)
+              }, t("remoteWebRotate"))
+            ) : React.createElement("button", {
+              type: "button",
+              className: "dshRemoteWebRotate",
+              disabled: busy,
+              onClick: () => setConfirmRotate(!0)
+            }, t("remoteWebRotate")),
+            React.createElement("p", null, t("remoteWebInstallHint"))
+          )
+        );
+        return renderBodyPortal(props.portal, React.createElement("div", {
+          className: "dshRemoteWebBackdrop",
+          role: "presentation",
+          onMouseDown: closeOnBackdrop
+        }, React.createElement(
+          "section",
+          {
+            className: "dshRemoteWebDialog",
+            role: "dialog",
+            "aria-modal": !0,
+            "aria-label": t("remoteWebTitle")
+          },
+          React.createElement(
+            "header",
+            { className: "dshRemoteWebDialogHeader" },
+            React.createElement("strong", null, t("remoteWebTitle")),
+            React.createElement("button", {
+              type: "button",
+              className: "dshRemoteWebClose",
+              "aria-label": t("close"),
+              title: t("close"),
+              onClick: onClose
+            }, "\xD7")
+          ),
+          error === void 0 ? null : React.createElement("p", { className: "dshRemoteError", role: "alert" }, error),
+          content
+        )));
+      }
       function RemoteProgressView(props) {
         let progress = props.progress;
         if (progress === void 0) return null;
@@ -1427,14 +1567,7 @@
         );
       }
       function RemoteWorkspaceAction(props) {
-        let { t } = props, [open, setOpen] = React.useState(!1);
-        React.useEffect(() => {
-          open && props.control("settings.get").catch(() => {
-          });
-        }, [open]);
-        let [status, setStatus] = React.useState(void 0), [devices, setDevices] = React.useState([]), [selectedHost, setSelectedHost] = React.useState(void 0), [connectingHost, setConnectingHost] = React.useState(void 0), [workspaces, setWorkspaces] = React.useState([]), [codexWorkspaces, setCodexWorkspaces] = React.useState([]), [codexNotice, setCodexNotice] = React.useState(void 0), [codexAvailable, setCodexAvailable] = React.useState(!1), codexProbeAvailable = React.useRef(!1), [codexOpen, setCodexOpen] = React.useState(!1), [workspaceBackend, setWorkspaceBackend] = React.useState("harness"), [codexWorkspaceId, setCodexWorkspaceId] = React.useState(void 0), [directory, setDirectory] = React.useState(void 0), [path, setPath] = React.useState(""), [addingWorkspace, setAddingWorkspace] = React.useState(!1), [showAllWorkspaces, setShowAllWorkspaces] = React.useState(!1), [showAllCodexWorkspaces, setShowAllCodexWorkspaces] = React.useState(!1), [devicesOpen, setDevicesOpen] = React.useState(!1), workspaceListId = "dsh-remote-workspace-list", codexWorkspaceHeadingId = "dsh-remote-codex-workspace-heading", codexWorkspaceListId = "dsh-remote-codex-workspace-list", [busy, setBusy] = React.useState(!1), [needsAuthorization, setNeedsAuthorization] = React.useState(!1), authorizedOnce = React.useRef(!1), [authorizationResolved, setAuthorizationResolved] = React.useState(!1), [loginServerUrl, setLoginServerUrl] = React.useState(DEFAULT_REMOTE_SERVER_URL), [editingServerUrl, setEditingServerUrl] = React.useState(!1), [awaitingDeepSeek, setAwaitingDeepSeek] = React.useState(!1), [pendingAuthorizeUrl, setPendingAuthorizeUrl] = React.useState(void 0), [loginMethod] = React.useState(
-          isEnabledQrProvider(props.preferredQrProvider) ? props.preferredQrProvider : defaultQrProvider
-        ), [qrSession, setQrSession] = React.useState(void 0), [qrExpired, setQrExpired] = React.useState(!1), [progress, setProgress] = React.useState(void 0), progressRun = React.useRef(0), qrFlowRun = React.useRef(0), [notice, setNotice] = React.useState(void 0), [confirmingSignOut, setConfirmingSignOut] = React.useState(!1), [confirmingRevoke, setConfirmingRevoke] = React.useState(!1), [error, setError] = React.useState(void 0);
+        let { t } = props, [open, setOpen] = React.useState(!1), browserHost = React.useMemo(() => remoteBrowserContext(), []), [webOpen, setWebOpen] = React.useState(!1), [status, setStatus] = React.useState(void 0), [devices, setDevices] = React.useState([]), [selectedHost, setSelectedHost] = React.useState(void 0), [connectingHost, setConnectingHost] = React.useState(void 0), [workspaces, setWorkspaces] = React.useState([]), [codexWorkspaces, setCodexWorkspaces] = React.useState([]), [codexNotice, setCodexNotice] = React.useState(void 0), [codexAvailable, setCodexAvailable] = React.useState(!1), codexProbeAvailable = React.useRef(!1), [codexOpen, setCodexOpen] = React.useState(!1), [workspaceBackend, setWorkspaceBackend] = React.useState("harness"), [codexWorkspaceId, setCodexWorkspaceId] = React.useState(void 0), [directory, setDirectory] = React.useState(void 0), [path, setPath] = React.useState(""), [addingWorkspace, setAddingWorkspace] = React.useState(!1), [showAllWorkspaces, setShowAllWorkspaces] = React.useState(!1), [showAllCodexWorkspaces, setShowAllCodexWorkspaces] = React.useState(!1), [devicesOpen, setDevicesOpen] = React.useState(!1), workspaceListId = "dsh-remote-workspace-list", codexWorkspaceHeadingId = "dsh-remote-codex-workspace-heading", codexWorkspaceListId = "dsh-remote-codex-workspace-list", [busy, setBusy] = React.useState(!1), [needsAuthorization, setNeedsAuthorization] = React.useState(!1), [authorizationResolved, setAuthorizationResolved] = React.useState(!1), [loginServerUrl, setLoginServerUrl] = React.useState(DEFAULT_REMOTE_SERVER_URL), [editingServerUrl, setEditingServerUrl] = React.useState(!1), [awaitingDeepSeek, setAwaitingDeepSeek] = React.useState(!1), [pendingAuthorizeUrl, setPendingAuthorizeUrl] = React.useState(void 0), [progress, setProgress] = React.useState(void 0), progressRun = React.useRef(0), [notice, setNotice] = React.useState(void 0), [confirmingSignOut, setConfirmingSignOut] = React.useState(!1), [confirmingRevoke, setConfirmingRevoke] = React.useState(!1), [error, setError] = React.useState(void 0);
         React.useEffect(() => {
           open || setDevicesOpen(!1);
         }, [open]), React.useEffect(() => {
@@ -1477,81 +1610,39 @@
             remoteActive && document.documentElement.classList.remove("dshRemoteTargetActive");
           };
         }, [status?.mode]);
-        let startQrLogin = async (provider) => {
-          let run = ++qrFlowRun.current;
-          setBusy(!0), setError(void 0), setQrExpired(!1);
-          try {
-            let session = await props.control("client.account.qr.start", { provider });
-            if (run !== qrFlowRun.current) return;
-            setQrSession(session);
-          } catch (reason) {
-            run === qrFlowRun.current && setError(messageOf(reason));
-          } finally {
-            run === qrFlowRun.current && setBusy(!1);
-          }
-        };
-        React.useEffect(() => {
-          !QR_LOGIN_ENABLED || !open || !needsAuthorization || loginMethod === "password" || qrSession !== void 0 || qrExpired || startQrLogin(loginMethod);
-        }, [open, needsAuthorization, loginMethod, qrSession, qrExpired]), React.useEffect(() => {
-          if (!QR_LOGIN_ENABLED || !open || loginMethod === "password" || qrSession === void 0) return;
-          let active = !0, polling = !1, settled = !1, run = qrFlowRun.current, timer, poll = () => {
-            polling || settled || (polling = !0, props.control("client.account.qr.poll", { qrId: qrSession.qrId }).then(async (result) => {
-              if (!(!active || settled || run !== qrFlowRun.current))
-                if (result.status === "complete") {
-                  settled = !0, timer !== void 0 && window.clearInterval(timer), setBusy(!0), setError(void 0), setQrExpired(!1), authorizedOnce.current = !0, setNeedsAuthorization(!1);
-                  try {
-                    let [nextDevices, nextStatus] = await Promise.all([
-                      props.control("devices"),
-                      props.control("status")
-                    ]);
-                    active && run === qrFlowRun.current && (setDevices(nextDevices), setStatus(nextStatus));
-                  } catch (reason) {
-                    active && run === qrFlowRun.current && setError(messageOf(reason));
-                  } finally {
-                    run === qrFlowRun.current && (setQrSession(void 0), setBusy(!1));
-                  }
-                } else result.status === "expired" && (settled = !0, timer !== void 0 && window.clearInterval(timer), setQrExpired(!0), setQrSession(void 0));
-            }).catch((reason) => {
-              active && !settled && run === qrFlowRun.current && setError(messageOf(reason));
-            }).finally(() => {
-              polling = !1;
-            }));
-          };
-          return poll(), timer = window.setInterval(poll, 1500), () => {
-            active = !1, timer !== void 0 && window.clearInterval(timer);
-          };
-        }, [open, loginMethod, qrSession]);
         let selectHost = async (host) => {
-          setBusy(!0), setError(void 0), setConnectingHost(host), setCodexWorkspaces([]), setCodexNotice(void 0), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1);
-          try {
-            let result = await runConnectHostProgress(
-              status?.preferredTransports,
-              host.deviceId,
-              props.control,
-              { label: "remoteProgressLoadingWorkspaces", detail: "remoteProgressLoadingWorkspacesDetail" },
-              setProgress,
-              progressRun,
-              async () => {
-                let nextWorkspaces = await props.control("workspaces.list", {
-                  targetDeviceId: host.deviceId
-                }), codexReason, nextCodexWorkspaces = await props.control("codex.workspaces.list", {
-                  targetDeviceId: host.deviceId
-                }).catch(async (reason) => {
-                  let code = typeof reason?.code == "string" ? String(reason.code) : "";
-                  return ["TRANSPORT_CLOSED", "NOT_CONNECTED", "CONNECTION_FAILED", "RPC_TIMEOUT"].includes(code) ? await props.control("codex.workspaces.list", {
+          if (browserHost === void 0) {
+            setBusy(!0), setError(void 0), setConnectingHost(host), setCodexWorkspaces([]), setCodexNotice(void 0), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1);
+            try {
+              let result = await runConnectHostProgress(
+                status?.preferredTransports,
+                host.deviceId,
+                props.control,
+                { label: "remoteProgressLoadingWorkspaces", detail: "remoteProgressLoadingWorkspacesDetail" },
+                setProgress,
+                progressRun,
+                async () => {
+                  let nextWorkspaces = await props.control("workspaces.list", {
                     targetDeviceId: host.deviceId
-                  }).catch((again) => (codexReason = remoteErrorMessage(again, t), [])) : (codexReason = remoteErrorMessage(reason, t), []);
-                }), nextStatus = await props.control("status").catch(() => {
-                });
-                return nextStatus !== void 0 && setStatus(nextStatus), setCodexNotice(codexReason), { workspaces: nextWorkspaces, codexWorkspaces: nextCodexWorkspaces, status: nextStatus };
-              },
-              (result2) => connectedProgress(result2.status)
-            );
-            setWorkspaces(result.workspaces), setCodexWorkspaces(result.codexWorkspaces), setCodexAvailable(result.status?.remoteFeatures?.codex === !0), codexProbeAvailable.current = result.status?.remoteFeatures?.codex === !0, setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setSelectedHost(host), setPath(""), setAddingWorkspace(!1), setDirectory(void 0);
-          } catch (reason) {
-            setError(remoteErrorMessage(reason, t));
-          } finally {
-            setConnectingHost(void 0), setBusy(!1);
+                  }), codexReason, nextCodexWorkspaces = await props.control("codex.workspaces.list", {
+                    targetDeviceId: host.deviceId
+                  }).catch(async (reason) => {
+                    let code = typeof reason?.code == "string" ? String(reason.code) : "";
+                    return ["TRANSPORT_CLOSED", "NOT_CONNECTED", "CONNECTION_FAILED", "RPC_TIMEOUT"].includes(code) ? await props.control("codex.workspaces.list", {
+                      targetDeviceId: host.deviceId
+                    }).catch((again) => (codexReason = remoteErrorMessage(again, t), [])) : (codexReason = remoteErrorMessage(reason, t), []);
+                  }), nextStatus = await props.control("status").catch(() => {
+                  });
+                  return nextStatus !== void 0 && setStatus(nextStatus), setCodexNotice(codexReason), { workspaces: nextWorkspaces, codexWorkspaces: nextCodexWorkspaces, status: nextStatus };
+                },
+                (result2) => connectedProgress(result2.status)
+              );
+              setWorkspaces(result.workspaces), setCodexWorkspaces(result.codexWorkspaces), setCodexAvailable(result.status?.remoteFeatures?.codex === !0), codexProbeAvailable.current = result.status?.remoteFeatures?.codex === !0, setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setSelectedHost(host), setPath(""), setAddingWorkspace(!1), setDirectory(void 0);
+            } catch (reason) {
+              setError(remoteErrorMessage(reason, t));
+            } finally {
+              setConnectingHost(void 0), setBusy(!1);
+            }
           }
         };
         async function loadHarnessWorkspaces(host) {
@@ -1590,32 +1681,37 @@
         }, cancelAddingWorkspace = () => {
           setAddingWorkspace(!1), setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setDirectory(void 0), setPath("");
         }, refreshRemote = async () => {
-          setBusy(!0), setNotice(void 0), setError(void 0), props.control("settings.get").then(async (view) => {
-            view.config.codex?.enabled !== !1 && view.codexStatus?.available !== !0 && await props.control("settings.codex.set", { enabled: !0 });
-          }).catch(() => {
+          setBusy(!0), setNotice(void 0), setError(void 0);
+          let view = await props.control("settings.get").catch(() => {
+          });
+          view && view.config.codex?.enabled !== !1 && view.codexStatus?.available !== !0 && props.control("settings.codex.set", { enabled: !0 }).catch(() => {
           });
           try {
             let nextStatus = await props.control("status");
-            if (setStatus(nextStatus), !nextStatus.available) {
-              setDevices([]), authorizedOnce.current = !0, setNeedsAuthorization(!1), setAuthorizationResolved(!0), setSelectedHost(void 0), setWorkspaces([]), setCodexWorkspaces([]), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setPath(""), setAddingWorkspace(!1), setDirectory(void 0);
+            if (setStatus(nextStatus), browserHost !== void 0) {
+              setDevices([]), setNeedsAuthorization(!1), setAuthorizationResolved(!0), setSelectedHost(void 0);
+              return;
+            }
+            if (!nextStatus.available) {
+              setDevices([]), setNeedsAuthorization(!1), setAuthorizationResolved(!0), setSelectedHost(void 0), setWorkspaces([]), setCodexWorkspaces([]), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setPath(""), setAddingWorkspace(!1), setDirectory(void 0);
               return;
             }
             let storedLocally;
             try {
               storedLocally = (await props.control("authorization.local"))?.stored === !0, setNeedsAuthorization(!storedLocally);
             } catch {
-              authorizedOnce.current = !0, setNeedsAuthorization(!1);
+              setNeedsAuthorization(!1);
             } finally {
               setAuthorizationResolved(!0);
             }
             try {
               let nextDevices = await props.control("devices");
-              if (setDevices(nextDevices), !authorizedOnce.current && storedLocally !== void 0 && setNeedsAuthorization(authorizationStillNeeded(storedLocally, nextDevices.length)), selectedHost !== void 0) {
+              if (setDevices(nextDevices), storedLocally !== void 0 && setNeedsAuthorization(authorizationStillNeeded(storedLocally, nextDevices.length)), selectedHost !== void 0) {
                 let nextSelectedHost = nextDevices.find((device) => device.deviceId === selectedHost.deviceId);
                 nextSelectedHost === void 0 ? (setSelectedHost(void 0), setWorkspaces([]), setCodexWorkspaces([]), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setPath(""), setAddingWorkspace(!1), setDirectory(void 0)) : setSelectedHost(nextSelectedHost);
               }
             } catch {
-              setDevices([]), authorizedOnce.current = !1, setNeedsAuthorization(!0), setSelectedHost(void 0), setWorkspaces([]), setCodexWorkspaces([]), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setPath(""), setAddingWorkspace(!1), setDirectory(void 0);
+              setDevices([]), setNeedsAuthorization(!0), setSelectedHost(void 0), setWorkspaces([]), setCodexWorkspaces([]), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setPath(""), setAddingWorkspace(!1), setDirectory(void 0);
             }
             selectedHost !== void 0 && (await props.control("remote.session.recover").then((next) => setStatus(next)).catch(() => {
             }), await Promise.all([loadHarnessWorkspaces(selectedHost), loadCodexWorkspaces(selectedHost)]));
@@ -1626,17 +1722,6 @@
           }
         }, show = async () => {
           setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setOpen(!0), await refreshRemote();
-          for (let attempt = 0; attempt < 10; attempt++) {
-            let list = await props.control("devices").catch(() => {
-            });
-            if (list !== void 0) {
-              setDevices(list), authorizedOnce.current = !0, setNeedsAuthorization(!1), setAuthorizationResolved(!0), await refreshRemote();
-              return;
-            }
-            await new Promise((resolve) => {
-              setTimeout(resolve, 1e3);
-            });
-          }
         };
         React.useEffect(() => {
           if (!(!open || selectedHost !== void 0))
@@ -1662,21 +1747,21 @@
         }, [open, selectedHost]);
         let chooseAnotherHost = () => {
           setSelectedHost(void 0), setWorkspaces([]), setCodexWorkspaces([]), setCodexNotice(void 0), setCodexAvailable(!1), codexProbeAvailable.current = !1, setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setWorkspaceBackend("harness"), setCodexWorkspaceId(void 0), setDirectory(void 0), setPath(""), setAddingWorkspace(!1), setError(void 0);
-        }, signingIn = busy || status?.authorizing === !0 || needsAuthorization && status?.hasDeepSeekSession === !0;
+        }, signingIn = busy || status?.authorizing === !0;
         React.useEffect(() => {
-          if (!signingIn) return;
-          let tries = 0, timer = window.setInterval(() => {
-            tries += 1, (async () => {
-              let next = await props.control("status").catch(() => {
-              });
-              next !== void 0 && setStatus(next);
-              let list = await props.control("devices").catch(() => {
-              });
-              list !== void 0 && (setDevices(list), authorizedOnce.current = !0, setNeedsAuthorization(!1), setAuthorizationResolved(!0));
-            })(), tries >= 5 && window.clearInterval(timer);
-          }, 1e3);
-          return () => window.clearInterval(timer);
-        }, [signingIn]);
+          if (!open || !needsAuthorization || signingIn || !status?.hasDeepSeekSession) return;
+          let active = !0;
+          return (async () => {
+            let local = await props.control("authorization.local");
+            if (!active || !local.stored) return;
+            let list = await props.control("devices");
+            active && (setDevices(list), setNeedsAuthorization(!1), setAuthorizationResolved(!0));
+          })().catch((reason) => {
+            active && setError(remoteErrorMessage(reason, t));
+          }), () => {
+            active = !1;
+          };
+        }, [open, needsAuthorization, signingIn, status?.hasDeepSeekSession]);
         let requestDeepSeekSignIn = async () => {
           let transport = globalThis.__DSH_TRANSPORT__, callbackOrigin = transport?.streamBaseUrl !== void 0 ? new URL(transport.streamBaseUrl).origin : window.location.origin, result = await props.control("settings.configure", {
             // No `role`: a device has one identity, and the control writes only the Server address plus this
@@ -1715,7 +1800,7 @@
               if (state.pending) throw new Error(t("deepseekSignInTimeout"));
             } else
               tab?.close();
-            setDevices(await props.control("devices")), setStatus(await props.control("status")), authorizedOnce.current = !0, setNeedsAuthorization(!1), setAuthorizationResolved(!0), setNotice(void 0);
+            setDevices(await props.control("devices")), setStatus(await props.control("status")), setNeedsAuthorization(!1), setAuthorizationResolved(!0), setNotice(void 0);
           } catch (reason) {
             setError(remoteErrorMessage(reason, t));
           } finally {
@@ -1740,7 +1825,7 @@
         }, revokeRemote = async () => {
           setBusy(!0), setError(void 0), setNotice(void 0);
           try {
-            await props.control("client.device.revoke"), setDevices([]), authorizedOnce.current = !1, setNeedsAuthorization(!0), setStatus(await props.control("status"));
+            await props.control("client.device.revoke"), setDevices([]), setNeedsAuthorization(!0), setStatus(await props.control("status"));
           } catch (reason) {
             setError(remoteErrorMessage(reason, t));
           } finally {
@@ -1749,7 +1834,7 @@
         }, logoutRemote = async () => {
           setBusy(!0), setError(void 0), setNotice(void 0);
           try {
-            await props.control("settings.logout"), setDevices([]), authorizedOnce.current = !1, setNeedsAuthorization(!0), setQrSession(void 0), setQrExpired(!1), setStatus(await props.control("status"));
+            await props.control("settings.logout"), setDevices([]), setNeedsAuthorization(!0), setStatus(await props.control("status"));
           } catch (reason) {
             setError(remoteErrorMessage(reason, t));
           } finally {
@@ -1775,11 +1860,11 @@
               setError(remoteErrorMessage(reason, t)), setBusy(!1);
             }
           }
-        }, remoteLabel = status?.mode === "remote" ? t("activeRemote", { name: status.target?.name ?? t("host") }) : t("remoteEntry"), visibleWorkspaces = showAllWorkspaces ? workspaces : workspaces.slice(0, 3), visibleCodexWorkspaces = showAllCodexWorkspaces ? codexWorkspaces : codexWorkspaces.slice(0, 3), selectedHostDetails = selectedHost === void 0 ? void 0 : [
+        }, remoteLabel = browserHost !== void 0 ? t("browserWorkspaceConnected", { name: browserHost.hostName }) : status?.mode === "remote" ? t("activeRemote", { name: status.target?.name ?? t("host") }) : t("remoteEntry"), remoteEntryInteractive = status?.mode !== "remote" || browserHost !== void 0, remotePageTitle = browserHost !== void 0 ? t("browserWorkspaceConnected", { name: browserHost.hostName }) : selectedHost?.name ?? t("remoteTitle"), selectedHostDetails = selectedHost === void 0 ? void 0 : [
           formatPlatform(selectedHost.platform),
           selectedHost.harnessVersion === void 0 ? void 0 : t("harnessVersion", { version: selectedHost.harnessVersion }),
           selectedHost.clientVersion === void 0 ? void 0 : t("pluginVersion", { version: selectedHost.clientVersion })
-        ].filter(Boolean).join(" \xB7 "), connectedClients = status?.host?.connectedClients ?? [], connectedCount = connectedClients.length, connectedCountLabel = t("connectedClientCount", { count: connectedCount }), connectedMenu = !needsAuthorization && status?.hostAuthorizationAvailable === !0 ? React.createElement(
+        ].filter(Boolean).join(" \xB7 "), remotePageDescription = browserHost !== void 0 ? void 0 : selectedHostDetails ?? t("remoteDescription"), visibleWorkspaces = showAllWorkspaces ? workspaces : workspaces.slice(0, 3), visibleCodexWorkspaces = showAllCodexWorkspaces ? codexWorkspaces : codexWorkspaces.slice(0, 3), connectedClients = status?.host?.connectedClients ?? [], connectedCount = connectedClients.length, connectedCountLabel = t("connectedClientCount", { count: connectedCount }), connectedMenu = !needsAuthorization && status?.hostAuthorizationAvailable === !0 ? React.createElement(
           "div",
           {
             className: `dshRemoteConnectedMenu${devicesOpen ? " isOpen" : ""}`
@@ -1833,8 +1918,8 @@
           React.createElement(
             "div",
             { className: `dshRemoteSidebarEntry${status?.mode === "remote" ? " isActive" : ""}${props.wide ? " isWide" : " isRail"}` },
-            React.createElement(status?.mode === "remote" ? "div" : "button", {
-              ...status?.mode === "remote" ? {} : { type: "button", onClick: () => void show() },
+            React.createElement(remoteEntryInteractive ? "button" : "div", {
+              ...remoteEntryInteractive ? { type: "button", onClick: () => void show() } : {},
               className: "dshRemoteModeButton",
               title: remoteLabel,
               "aria-label": remoteLabel
@@ -1873,7 +1958,7 @@
           }, React.createElement(
             "section",
             {
-              className: `dshRemotePage${selectedHost === void 0 ? "" : " hasSelectedHost"}`,
+              className: `dshRemotePage${selectedHost === void 0 ? "" : " hasSelectedHost"}${browserHost === void 0 ? "" : " isBrowserWorkspace"}`,
               role: "dialog",
               "aria-modal": !0,
               "aria-label": selectedHost?.name ?? t("remoteTitle")
@@ -1887,13 +1972,31 @@
                 React.createElement(
                   "div",
                   { className: "dshRemotePageTitleRow" },
-                  React.createElement("strong", null, selectedHost?.name ?? t("remoteTitle"))
+                  React.createElement("strong", null, remotePageTitle)
                 ),
-                React.createElement("p", null, selectedHostDetails ?? t("remoteDescription"))
+                remotePageDescription === void 0 ? null : React.createElement("p", null, remotePageDescription)
               ),
               React.createElement(
                 "div",
                 { className: "dshRemotePageActions" },
+                browserHost === void 0 && selectedHost === void 0 && !needsAuthorization && status?.host?.authorized === !0 ? React.createElement("button", {
+                  type: "button",
+                  className: "dshRemoteBrowserButton",
+                  disabled: busy,
+                  title: t("remoteWebTitle"),
+                  onClick: () => setWebOpen(!0)
+                }, React.createElement("svg", {
+                  viewBox: "0 0 16 16",
+                  "aria-hidden": !0,
+                  focusable: !1
+                }, React.createElement("path", {
+                  d: "M6.2 9.8 9.8 6.2M5.3 7.2 4 8.5a2.5 2.5 0 0 0 3.5 3.5l1.3-1.3M10.7 8.8 12 7.5A2.5 2.5 0 0 0 8.5 4L7.2 5.3",
+                  fill: "none",
+                  stroke: "currentColor",
+                  strokeWidth: 1.3,
+                  strokeLinecap: "round",
+                  strokeLinejoin: "round"
+                })), t("remoteWebTitle")) : null,
                 selectedHost === void 0 ? null : React.createElement("button", {
                   type: "button",
                   className: "dshRemotePageBack",
@@ -1915,6 +2018,15 @@
             React.createElement(
               "main",
               { className: "dshRemotePageBody" },
+              browserHost === void 0 ? null : React.createElement(
+                "section",
+                {
+                  className: "dshRemoteBrowserHost",
+                  role: "status"
+                },
+                React.createElement("span", { className: "dshRemoteBrowserHostDot", "aria-hidden": !0 }),
+                React.createElement("strong", null, t("browserWorkspaceConnected", { name: browserHost.hostName }))
+              ),
               status?.mode === "remote" || status?.reconnecting !== void 0 ? React.createElement("button", {
                 type: "button",
                 className: "dshRemoteLocalLink",
@@ -1959,9 +2071,10 @@
                     ),
                     React.createElement("button", {
                       type: "button",
-                      disabled: busy || signingIn || loginServerUrl.trim() === "",
+                      disabled: signingIn || loginServerUrl.trim() === "",
                       onClick: () => void signInClient()
                     }, t(signingIn ? "signingIn" : "deepseekSignIn")),
+                    !signingIn && status?.hasDeepSeekSession && error === void 0 ? React.createElement("p", { className: "dshRemoteError", role: "alert" }, t("deepseekSignInTimeout")) : null,
                     awaitingDeepSeek ? React.createElement(
                       "p",
                       { className: "dshRemoteServiceAddress" },
@@ -2272,7 +2385,13 @@
                 )
               ),
               notice === void 0 ? null : React.createElement("p", { className: "dshRemoteNotice", role: "status" }, notice),
-              error === void 0 || error === codexNotice ? null : React.createElement("p", { className: "dshRemoteError", role: "alert" }, error)
+              error === void 0 || error === codexNotice ? null : React.createElement("p", { className: "dshRemoteError", role: "alert" }, error),
+              webOpen && open ? React.createElement(RemoteWebAccess, {
+                control: props.control,
+                t,
+                portal,
+                onClose: () => setWebOpen(!1)
+              }) : null
             )
           ))) : null
         );
@@ -2703,7 +2822,8 @@
           ".dshRemoteAssociation{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}.dshRemoteAssociation>span{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.5}.dshRemoteAssociation strong{color:var(--dsw-alias-label-primary);font-size:14px;font-weight:500;line-height:1.5}.dshRemoteAssociation p{color:var(--dsw-alias-label-tertiary);margin:0;font-size:12px;line-height:1.5}",
           ".dshRemoteConnection{border-top:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}.dshRemoteConnectionSummary{min-width:0;display:flex;flex-direction:column;gap:4px}.dshRemoteConnectionSummary>span{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.5}.dshRemoteConnectionSummary strong{display:flex;align-items:center;gap:7px;color:var(--dsw-alias-label-primary);font-size:14px;font-weight:500;line-height:1.5}.dshRemoteConnectionSummary p,.dshRemoteConnectionIssue{color:var(--dsw-alias-label-tertiary);margin:0;font-size:12px;line-height:1.5}.dshRemoteConnectionDot{width:8px;height:8px;flex:0 0 auto;border-radius:999px;background:var(--dsw-alias-label-tertiary)}.dshRemoteConnectionDot.isOnline{background:var(--dsw-alias-state-success-primary)}.dshRemoteConnectionDot.isReconnecting{background:var(--dsw-alias-state-warn-primary)}.dshRemoteConnectionDot.isOffline{background:var(--dsw-alias-state-error-primary)}.dshRemoteConnectionIssue{color:var(--dsw-alias-state-error-primary);padding:0 0 12px}.dshRemoteReconnect{appearance:none;flex:0 0 auto;font:inherit;cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);min-height:34px;padding:5px 14px;font-size:13px;line-height:1.5}.dshRemoteReconnect:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-dimmed);background:var(--dsw-alias-interactive-bg-hover)}.dshRemoteReconnect:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}.dshRemoteReconnect:disabled{opacity:.4;cursor:default}",
           ".dshRemoteSettingsFooter{border-top:1px solid var(--dsw-alias-border-l2);display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 0 4px}.dshRemoteSettingsFooter .dshRemoteError,.dshRemoteNotice{min-width:0;flex:1;margin:0;font-size:12px;line-height:1.5}.dshRemoteNotice{color:var(--dsw-alias-label-tertiary)}.dshRemoteDiscard,.dshRemoteSave{appearance:none;font:inherit;cursor:pointer;border:1px solid transparent;border-radius:8px;padding:5px 14px;font-size:13px;line-height:1.5}.dshRemoteDiscard{border-color:var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);background:transparent}.dshRemoteDiscard:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-dimmed)}.dshRemoteSave{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3)}.dshRemoteDiscard:disabled,.dshRemoteSave:disabled{opacity:.4;cursor:default}.dshRemoteDiscard:focus-visible,.dshRemoteSave:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}",
-          "@media(max-width:620px){.dshRemotePluginCardStatus{display:none}.dshRemoteSettingsTop{gap:10px}.dshRemoteConnection{align-items:flex-start}.dshRemoteReconnect{min-height:40px}}"
+          "@media(max-width:620px){.dshRemotePluginCardStatus{display:none}.dshRemoteSettingsTop{gap:10px}.dshRemoteConnection{align-items:flex-start}.dshRemoteReconnect{min-height:40px}}",
+          ".dshRemoteWebBackdrop{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:20px;background:var(--dsw-alias-bg-mask-3)}.dshRemoteWebDialog{box-sizing:border-box;width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-shadow-lv2)}.dshRemoteWebDialogHeader{display:flex;align-items:center;justify-content:space-between;gap:16px}.dshRemoteWebDialogHeader>strong{font-size:15px}.dshRemoteWebClose{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:22px;line-height:1;cursor:pointer}.dshRemoteWebClose:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.dshRemoteWebClose:focus-visible,.dshRemoteWebDialog button:focus-visible,.dshRemoteWebDialog a:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.dshRemoteWebLoading{min-height:180px;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px}.dshRemoteWebRefresh,.dshRemoteWebRotate{box-sizing:border-box;width:116px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);padding:0 12px;font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}.dshRemoteWebRefresh:hover:not(:disabled),.dshRemoteWebRotate:hover:not(:disabled){color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}.dshRemoteWebRefresh:disabled,.dshRemoteWebRotate:disabled{opacity:.5;cursor:default}.dshRemoteWebBody{display:flex;align-items:flex-start;gap:18px;min-width:0}.dshRemoteWebQr{box-sizing:border-box;width:176px;height:176px;flex:0 0 auto;padding:6px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:#fff;object-fit:contain}.dshRemoteWebDetails{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:10px}.dshRemoteWebUrl{display:block;width:100%;min-width:0;max-height:96px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11px;line-height:1.5;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-3);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:9px}.dshRemoteWebActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.dshRemoteWebActions>button,.dshRemoteWebActions>a{box-sizing:border-box;width:116px;height:36px;flex:0 0 116px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);padding:0 12px;font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;cursor:pointer}.dshRemoteWebActions>button:hover:not(:disabled),.dshRemoteWebActions>a:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}.dshRemoteWebActions>button:disabled{opacity:.5;cursor:default}.dshRemoteWebDetails>p{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.5}.dshRemoteWebConfirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;padding:9px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:12px;line-height:1.4}.dshRemoteWebConfirm>span{flex:1 1 100%;color:var(--dsw-alias-state-warn-label)}.dshRemoteWebConfirm>button{box-sizing:border-box;width:116px;height:36px;flex:0 0 116px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);padding:0 12px;font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}.dshRemoteWebConfirm>button:hover:not(:disabled){color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}.dshRemoteWebConfirm>button.isDanger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}.dshRemoteWebConfirm>button:disabled{opacity:.5;cursor:default}.dshRemotePageActions>.dshRemoteBrowserButton{height:34px;min-height:34px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1}.dshRemoteBrowserButton>svg{width:15px;height:15px;flex:0 0 auto}.dshRemotePageActions>.dshRemoteBrowserButton:hover:not(:disabled){color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-label-dimmed)}.dshRemoteBrowserHost{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-2);font-size:13px}.dshRemoteBrowserHostDot{width:7px;height:7px;flex:0 0 auto;border-radius:50%;background:var(--dsw-alias-state-success-primary)}.dshRemotePage.isBrowserWorkspace .dshRemoteEnable,.dshRemotePage.isBrowserWorkspace .dshRemoteHosts,.dshRemotePage.isBrowserWorkspace .dshRemoteAccountFooter,.dshRemotePage.isBrowserWorkspace .dshRemoteProgress,.dshRemotePage.isBrowserWorkspace .dshRemoteLocalLink,.dshRemotePage.isBrowserWorkspace .dshRemoteHint{display:none}@media(max-width:560px){.dshRemoteWebBody{flex-direction:column;align-items:stretch}.dshRemoteWebQr{width:160px;height:160px;align-self:center}.dshRemoteWebDetails{align-items:flex-start}}"
         ].join(""), document.head.append(style), () => style.remove();
       }
       function apply(ctx) {
@@ -2799,17 +2919,16 @@
           locale: localeNamespace,
           inject: () => ({
             control,
-            statusFeed,
-            preferredQrProvider: defaultQrProvider
+            statusFeed
           })
         }, RemoteWorkspaceAction)), ctx.slots.inject("plugins.row.config", () => ctx.slots.register({
           name: "plugins.row.config",
-          key: "ds-harness-remote#ds-harness-remote",
+          key: clientModuleId + "#ds-harness-remote",
           locale: localeNamespace,
           inject: () => ({ control, statusFeed })
         }, RemotePluginOptions)), ctx.slots.inject("plugins.bundle.config", () => ctx.slots.register({
           name: "plugins.bundle.config",
-          key: "ds-harness-remote",
+          key: clientModuleId,
           locale: localeNamespace,
           inject: () => ({ control, statusFeed })
         }, RemotePluginOptions));

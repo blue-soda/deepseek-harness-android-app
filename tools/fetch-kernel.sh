@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# 用**官方 npm registry + 仓库内 lock** 安装 DSH 内核树（唯一来源，本版 起）。
-#
-# 为什么不再从上游 APK 里抠 dshroot：
-#   实测上游 payload 的 dshroot 是 **npm** 装的（`…/@deepseek-ai/dsh/node_modules/.package-lock.json`，
-#   lockfileVersion=3，530 包全带 integrity，零 dev / 零 optional），而官方 tag 的 `pnpm-lock.yaml`
-#   与它差 37 个第三方版本 —— 所以"从官方 tag 跑 pnpm frozen"会装出另一棵树。
-#   本脚本改用那份**真实 lock 的等价物**（`android-app/kernel/package-lock.json`，一次性从 payload
-#   提升 530 条 + 补 80 条平台可选依赖）直接从官方 registry 复刻：9 秒、零漂移、不需要上游 APK。
-#
+# 按 android-app/kernel/package-lock.json 冻结安装 npm 内核，省略开发和可选依赖。
 # 构建缓存（本版）：装好的树会打成一枚 tar 存在 `.cache/kernel/`，并写 sha256 sidecar：
 #   · 第二次起直接解 tar（秒级、离线、不联网、不跑 npm）；
 #   · lock 变了（sha 变）或改了下方的安装口径（RECIPE 版本号）→ 自动重装；
@@ -36,26 +28,31 @@ sha256_of() {
   else echo ""; fi
 }
 
-# ── 1. lock 自检（纯 shell，不依赖 node/路径转换）────────────────────────────
-N_ENTRIES=$(grep -c '"version":' "$LOCK" || true)
-N_INTEG=$(grep -c '"integrity": "sha' "$LOCK" || true)
-K_VER=$(sed -n '/"node_modules\/@deepseek-ai\/dsh": {/,/"dependencies"/p' "$LOCK" \
-        | sed -n 's/.*"version": "\([^"]*\)".*/\1/p' | head -1)
-N_REGISTRY=$(grep -c '"resolved": "https://registry.npmjs.org' "$LOCK" || true)
-echo "   lock: version 行 $N_ENTRIES · integrity $N_INTEG · registry tarball $N_REGISTRY · 内核 $K_VER"
-# 升级内核时只改 android-app/kernel/package.json + lock，这里以 pin 为准（不再写死版本号）
-K_PIN=$(sed -n 's/.*"@deepseek-ai\/dsh": "\([^"]*\)".*/\1/p' "$REPO/android-app/kernel/package.json" | head -1)
-[ -n "$K_PIN" ] || { echo "!! 读不到 android-app/kernel/package.json 的 @deepseek-ai/dsh pin" >&2; exit 1; }
-[ "$K_VER" = "$K_PIN" ] || { echo "!! lock 里的内核版本($K_VER) 与 package.json pin($K_PIN) 不一致" >&2; exit 1; }
-[ "$N_ENTRIES" -ge 600 ] || { echo "!! lock 条目过少（$N_ENTRIES），疑似被截断" >&2; exit 1; }
-[ "$N_INTEG" -ge 600 ] || { echo "!! integrity 覆盖不足（$N_INTEG）" >&2; exit 1; }
-[ "$N_REGISTRY" -ge 600 ] || { echo "!! 有 tarball 不是来自官方 registry（$N_REGISTRY）" >&2; exit 1; }
+# 校验每个锁定包。计数阈值无法发现少数条目缺少哈希或指向其它仓库。
+K_PIN=$(node - "$KERNEL_DIR" <<'JS'
+const fs = require('node:fs');
+const dir = process.argv[2];
+const read = name => JSON.parse(fs.readFileSync(dir + '/' + name));
+const pin = read('package.json').dependencies['@deepseek-ai/dsh'];
+const packages = read('package-lock.json').packages;
+if (!pin || pin !== packages['node_modules/@deepseek-ai/dsh']?.version ||
+    pin !== packages[''].dependencies['@deepseek-ai/dsh']) throw Error('DSH lock mismatch');
+for (const [name, entry] of Object.entries(packages)) {
+  if (!name) continue;
+  if (!entry.resolved?.startsWith('https://registry.npmjs.org/') || !/^sha512-/.test(entry.integrity)) {
+    throw Error('Invalid npm source or integrity: ' + name);
+  }
+}
+console.error('   lock: ' + (Object.keys(packages).length - 1) + ' packages · DSH ' + pin);
+console.log(pin);
+JS
+)
 
 # ── 2. 缓存查找 ─────────────────────────────────────────────────────────────
 LOCK_SHA="$(sha256_of "$LOCK")"
 [ -n "$LOCK_SHA" ] || { echo "!! 缺少 sha256sum/shasum，无法做缓存校验" >&2; exit 1; }
 LOCK_TAG="${LOCK_SHA:0:16}"
-CACHE_DIR="$REPO/.cache/kernel"
+CACHE_DIR="${DSH_BUILD_CACHE:-$REPO/.cache}/kernel"
 TAR="$CACHE_DIR/dsh-$RECIPE-$LOCK_TAG.tar"
 TAR_SHA_FILE="$TAR.sha256"
 mkdir -p "$CACHE_DIR"
@@ -78,7 +75,7 @@ if [ -f "$TAR" ] && [ "${DSH_KERNEL_REFRESH:-0}" != "1" ]; then
 fi
 
 # ── 3. 未命中：从官方 registry 冻结安装，并打成缓存 tar ──────────────────────
-if [ ! -f "$TAR" ]; then
+if [ ! -f "$TAR" ] || [ "${DSH_KERNEL_REFRESH:-0}" = 1 ]; then
   command -v "$NPM_BIN" >/dev/null 2>&1 || { echo "!! 找不到 npm（内核树由官方 registry 冻结安装，需要 npm）" >&2; exit 1; }
   BUILD="$CACHE_DIR/.build-$LOCK_TAG"
   rm -rf "$BUILD"
@@ -135,15 +132,8 @@ fi
 KROOT="$OUT/node_modules/@deepseek-ai/dsh"
 [ -d "$KROOT" ] || { echo "!! 没装出 $KROOT" >&2; exit 1; }
 VER=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$KROOT/package.json" | head -1)
-# v1.20.1（内核 0.2.1-rc.2）：依赖改为 npm 扁平安装（hoisted），不再嵌套在
-# @deepseek-ai/dsh/node_modules 下。两个坑：
-#   ① 该目录不存在时 find 返回 1，配合 `set -euo pipefail` 会让脚本**静默退出** →
-#      必须 (find … || true) 把失败吞掉；
-#   ② 嵌套为 0 时要改数扁平根，否则误判成"依赖包 0 个"。
-N_PKG=$( (find "$KROOT/node_modules" -name package.json 2>/dev/null || true) | wc -l | tr -d ' ')
-if [ "$N_PKG" -eq 0 ]; then
-  N_PKG=$( (find "$OUT/node_modules" -name package.json 2>/dev/null || true) | wc -l | tr -d ' ')
-fi
+# 某些包有自己的子依赖，始终从安装根目录统计。
+N_PKG=$(find "$OUT/node_modules" -name package.json | wc -l | tr -d ' ')
 echo "   内核树: node_modules/@deepseek-ai/dsh（版本 $VER，依赖包 $N_PKG 个）"
 [ "$VER" = "$K_PIN" ] || { echo "!! 内核版本异常：$VER（期望 $K_PIN）" >&2; exit 1; }
 [ "$N_PKG" -ge 450 ] || { echo "!! 依赖包数量异常：$N_PKG" >&2; exit 1; }

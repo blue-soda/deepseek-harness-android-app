@@ -63,4 +63,4 @@ kill -9 $NODE_PID 2>/dev/null
 echo "[$MODE] hooks 行数: $(wc -l < $DSH_TIMER_LOG 2>/dev/null || echo 0)"
 echo "[$MODE] cpuprofile: $(ls /data/local/tmp/prof 2>/dev/null | head -2 | tr '\n' ' ')"
 echo "[$MODE] --- 引擎日志尾 ---"
-tail -4 /data/local/tmp/boot-engine-$MODE.log 2>/dev/null
+tail -4 /data/local/tmp/boot-engine-$MODE.log 2>/dev/null | sed -E 's/([?&]token=)[^&[:space:]]+/\1[redacted]/g'

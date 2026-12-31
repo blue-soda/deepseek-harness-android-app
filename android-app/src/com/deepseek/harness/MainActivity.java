@@ -77,13 +77,13 @@ public class MainActivity extends Activity {
     private static final String TAG = "DeepSeekHarness";
     // 引擎端口：固定默认端口（v1.5.4 起移除「端口冲突自动换端口」功能，用于排查慢启动是否与其相关）。
     // 共存版（Lite/抢先版）各用独立默认端口，靠包名隔离，不依赖动态切换。
-    private int enginePort = 3080;
+    private int enginePort = BuildVariant.ENGINE_PORT;
     private String homeUrl() { return "http://127.0.0.1:" + enginePort; }
     /** 0.1.5 起 web 首页需要一次性 token：引擎启动时会打印带 token 的 URL，
      *  首次必须用它访问（服务器随即下发签名 cookie，后续可回到普通地址），
      *  否则首页返回 401 "authentication required"。这里保存解析到的带 token URL。 */
-    private volatile String engineTokenUrl = null;
-    /** WebView 与健康探测应使用的地址：拿到 token 就用带 token 的，否则退回普通地址。 */
+    private static volatile String engineTokenUrl = null;
+    /** WebView 首次加载使用的地址：拿到 token 就用带 token 的，否则退回普通地址。 */
     private String webHomeUrl() {
         String u = engineTokenUrl;
         return (u != null && !u.isEmpty()) ? u : homeUrl();
@@ -182,79 +182,10 @@ public class MainActivity extends Activity {
         // （payload 同步的"已存在文件永不覆盖"是保护 AI 运行时数据的策略，
         //  但这是我们自己的包；它落后时用户看到的就是"服务器地址没更新"）。
         "dshhome/profiles/web/node_modules/ds-harness-remote/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-shizuku/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-android/",
-        // v1.9 虚拟屏插件：必须随 APK 覆盖（否则外部/旧 dshroot 里的旧版插件挡住更新 → "未知错误"）
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-vscreen/",
-        // 内核补丁面：以下都是本项目改过或自研的包，必须随 APK 覆盖——
-        // 同内核升级走 fast 同步（内核版本号没变）时不会补它们，旧文件会一直挡住修复。
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-attachment-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-subprocess-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-bash-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-session-persistence-jsonl/",
-        // 本轮（v1.15.2）新增：三个内核补丁包，必须随 APK 覆盖
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-fs-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-ptc-runtime-node/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-llm-deepseek/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-accessibility/",
-        // v1.19.0：AI 浏览器插件（必须随 APK 覆盖，否则旧副本挡住更新 → 工具看不到）
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-browser/",
-        // v1.17.2：目录 fsync 容错补丁（EINVAL/ENOTSUP/EOPNOTSUPP 视为「该目录不支持持久化同步」而跳过）。
-        // 必须加白名单——否则同内核版本下 fast 同步不会覆盖它，补丁形同没打
-        // → 真机上发图 / read_image / android_see 仍报 `EINVAL: invalid argument, fsync`。
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-storage-json/",
-        // v1.20：内置终端的原生依赖 node-pty。这不是上游 npm 包，而是我们塞进 payload 的
-        // **Android arm64 预编译版**（@mmmbuto/node-pty-android-arm64，N-API，ABI 无关）。
-        // 必须加白名单：否则同内核版本下 dshroot-add 只写"缺失文件"，上一版留下的纯 JS 替身
-        // （同名 index.js / package.json）不会被覆盖 → 终端仍然没有真 PTY。
-        "dshroot/lib/node_modules/node-pty/",
-        // v1.3.x 核心 UI 改动（侧栏改造/插件按钮）必须随 APK 覆盖：
-        // 否则旧版升级用户的外部 dshroot 保留旧 client.js → 页面仍是旧 UI（无竖屏适配）
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-ui-cordis/lib/client.js",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/mobile.css",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/mobile.js",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html",
-        // v1.28 修复：上面三条路径多了一层 `dsh/node_modules`，与设备上真实布局不符
-        // （实际在 dshroot/lib/node_modules/@deepseek-ai/dsh-web-frontend/dist/）。
-        // 结果：mobile.js/css/index.html 的改动**从来没被覆盖到设备上** —— 改了 shim 也不生效。
+        "bin/",
         "dshroot/lib/node_modules/@deepseek-ai/dsh-web-frontend/dist/mobile.css",
         "dshroot/lib/node_modules/@deepseek-ai/dsh-web-frontend/dist/mobile.js",
         "dshroot/lib/node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html",
-        // v1.20：payload/bin/* 全部由 build.sh 生成（bash 包装、pnpm/python/npm/git 的 wrapper），
-        // 属于「官方维护」文件。必须随 APK 覆盖：否则 internal-patch 同步只写缺失文件，
-        // 老设备会一直留着旧版 bin/bash（踩过：终端因 mksh 不认 bash 长选项而退出(1)）。
-        "bin/",
-        // v1.15.9：dsh-app-boot 打了「插件 warn 落盘」补丁（$DSH_HOME/logs/plugins.log）。
-        // 必须加白名单，否则同内核版本下 fast 同步不会覆盖它，补丁形同没打。
-        "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js",
-
-        // ── v1.29（真机血泪教训二）：上面的补丁面路径全是**嵌套布局**
-        //    （dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/…），
-        //    而 0.2.1 起 npm 改成 hoisted 扁平安装 —— 那些路径在设备上**根本不存在**，
-        //    于是"补丁随 APK 覆盖"全部静默失效：升级后设备仍是旧文件，
-        //    表现就是"升级到 0.2.2 后插件被判定 incompatible / 改了补丁没效果"。
-        //    这里补齐 hoisted 的真实路径（目录前缀，覆盖包内所有文件）。
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-attachment-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-subprocess-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-bash-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-session-persistence-jsonl/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-fs-local/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-ptc-runtime-node/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-llm-deepseek/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-tool-accessibility/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-tool-android/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-tool-browser/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-tool-shizuku/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-tool-vscreen/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-tool-fs-search/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-storage-json/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-app-boot/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-client-ui-layout/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-client-ui-cordis/",
-        // v1.33：懒加载补丁的两个包（否则老设备升级后仍用旧文件 → 优化不生效）
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-tool-web/",
-        "dshroot/lib/node_modules/@deepseek-ai/dsh-office-kit/",  // rc5 起由 office-to-pdf 改名
         "dshroot/lib/node_modules/@deepseek-ai/dsh/package.json"
     };
     // 外部 dshroot 解压完成标记（App 在 dshroot 补齐后写入；清空/重置时随目录删除）。
@@ -274,7 +205,6 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 201;
     /** v1.22.16：WebView 里等麦克风授权的请求（用户在系统框里点完再回填）。 */
     private android.webkit.PermissionRequest pendingMicRequest = null;
-    private static final int REQ_NOTIFICATION = 201;
     private static final int REQ_SHIZUKU = 300;
     /** v1.13：已发出 Shizuku 授权请求、等待结果（用于超时傅底判断）。 */
     private volatile boolean pendingShizukuReq = false;
@@ -381,9 +311,9 @@ public class MainActivity extends Activity {
     /** DSH 内部日志汇入 dsh-web.log 的节流（见 pumpDshLogs）。 */
     private volatile long dshLogPumpAt = 0L;
     private volatile boolean engineProbeBusy = false;
-    private volatile boolean notifyServerStarted = false;  // v1.13：通知通道幂等启动标记
+    private static volatile boolean notifyServerStarted = false;  // v1.13：通知通道幂等启动标记
     // 引擎 node 进程
-    private Process nodeProcess = null;
+    private static volatile Process nodeProcess = null;
     // v1.5.2 慢启动修复：本次启动走了「快速同步」（同内核升级，只补白名单+REVISION）。
     // 若引擎启动超时，用它触发一次全量补齐（防止快速路径漏掉缺失文件）。
     private volatile boolean fastSyncedThisBoot = false;
@@ -1162,7 +1092,6 @@ public class MainActivity extends Activity {
     private void warmPayloadAsync() {
         if (filesPreparedThisBoot || extracting || starting) return;
         Log.i(TAG, "warmPayload: 向导期间开始后台预热 payload");
-        extractOnlyMode = true;
         extracting = true;
         startEngine(true);
     }
@@ -1660,6 +1589,59 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * v1.26：用户通过插件管理页升级过的 remote（如 0.6.1）不含本项目的 Android 补丁：
+     * DSH 0.4 的 connection.rpc.handle 要求 WebServer 已就绪，而它没有把 webServer 加进
+     * 注入列表 → 启动时抛 `connection: RPC channels require a WebServer`，控制接口一直 405。
+     * 这里在引擎启动前对 profile 里已安装的 @blue-soda/dsh-remote 做一次幂等的单行兼容补丁；
+     * 只改 `settings, connection, typertGateway` 这一处注入列表，不改变插件版本和功能。
+     * 内置副本（vendor/*）已经带补丁，会直接跳过。
+     */
+    private void patchInstalledRemotePlugin(File payload) {
+        try {
+            File profileDir = new File(payload, "dshhome/profiles/web");
+            File nodeModules = new File(profileDir, "node_modules");
+            patchRemoteDist(new File(nodeModules, "ds-harness-remote/dist/index.js"));
+            patchRemoteDist(new File(nodeModules, "@blue-soda/dsh-remote/dist/index.js"));
+            // pnpm 的真实存储目录（node_modules 里的包可能是符号链接到这里）。
+            File pnpm = new File(nodeModules, ".pnpm");
+            File[] entries = pnpm.listFiles();
+            if (entries != null) {
+                for (int i = 0; i < entries.length; i++) {
+                    if (entries[i].isDirectory()
+                            && entries[i].getName().startsWith("@blue-soda+dsh-remote@")) {
+                        patchRemoteDist(new File(entries[i],
+                                "node_modules/@blue-soda/dsh-remote/dist/index.js"));
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "remote plugin compat patch failed", t);
+        }
+    }
+
+    private void patchRemoteDist(File file) {
+        if (!file.isFile()) return;
+        try {
+            String src = readFileText(file);
+            if (src == null) return;
+            final String oldInject = "ctx.inject([\"settings\", \"connection\", \"typertGateway\"], activateWhenCarrierReady);";
+            final String newInject = "ctx.inject([\"settings\", \"connection\", \"webServer\", \"typertGateway\"], activateWhenCarrierReady);";
+            int at = src.indexOf(oldInject);
+            if (at < 0) return;
+            if (src.indexOf(oldInject, at + oldInject.length()) >= 0) {
+                Log.w(TAG, "remote plugin compat: 多处旧注入列表，跳过 " + file.getAbsolutePath());
+                return;
+            }
+            File bak = new File(file.getParentFile(), "index.js.dsh-android-orig");
+            if (!bak.exists()) copyFile(file, bak);
+            writeFileText(file, src.replace(oldInject, newInject));
+            Log.i(TAG, "remote plugin compat: patched " + file.getAbsolutePath());
+        } catch (Throwable t) {
+            Log.w(TAG, "remote plugin compat patch failed: " + file.getAbsolutePath(), t);
+        }
+    }
+
+    /**
      * v1.21：把默认插件装进 profile（等价于维护者手敲的
      * `dsh plugin --profile web add github:blue-soda/ds-harness-remote`）。
      *
@@ -1727,8 +1709,7 @@ public class MainActivity extends Activity {
                     File gitCfg = ensureGitConfig(payload, caBundle);
                     if (gitCfg != null) env.put("GIT_CONFIG_GLOBAL", gitCfg.getAbsolutePath());
                 }
-                env.put("PATH", bin.getAbsolutePath() + ":" + new File(payload, "runtime/bin").getAbsolutePath()
-                        + ":" + String.valueOf(env.get("PATH")));
+                env.put("PATH", commandPath(payload) + ":" + env.get("PATH"));
                 env.put("HOME", getFilesDir().getAbsolutePath());
                 env.put("DSH_HOME", home.getAbsolutePath());
                 env.put("TMPDIR", tmp.getAbsolutePath());
@@ -1790,108 +1771,6 @@ public class MainActivity extends Activity {
                 defaultPluginBusy = false;
             }
         }}, "dsh-plugin-install").start();
-    }
-
-    /**
-     * v1.21：给 DSH **预置**一个"文件管理器里找得到"的默认工作区。
-     *
-     * 为什么需要（真机 + 模拟器实测）：DSH 的工作区只能从它**自己的目录空间**里选 ——
-     * 工作区存储里那条记录是 `{"path":"<filesDir>","title":"files"}`，那个选择器的根也是
-     * `<filesDir>`，用户**选不到** /sdcard/DeepSeekHarness/Workspace。
-     * 而用户诉求是"默认就是 /sdcard/DeepSeekHarness/Workspace、不必手动选"。
-     * 所以这里直接写 DSH 的工作区存储（`dshhome/storages/workspace.json`，unit version 2）：
-     *   · 一条工作区都没有 → 建我们的记录，并设为 global.defaultWorkspaceId（前端就不再让用户选）；
-     *   · 已有工作区       → **只追加**我们的记录（已存在则跳过），不动既有记录、不改默认值。
-     * 只在**引擎启动前**做（避免与运行中的引擎抢写），并留 `.bak-seed` 备份；失败只记日志。
-     */
-    private void seedDefaultWorkspaceRecord(File payload, File wsDir) {
-        try {
-            if (wsDir == null) return;
-            String path = wsDir.getAbsolutePath();
-            String title = wsDir.getName();
-            File store = new File(payload, "dshhome/storages/workspace.json");
-            org.json.JSONObject root;
-            if (store.exists() && store.length() > 0) {
-                try {
-                    root = new org.json.JSONObject(readFileText(store));
-                } catch (Throwable t) {
-                    Log.w(TAG, "workspace.json 解析失败，跳过预置（不冒险改坏它）", t);
-                    return;
-                }
-            } else {
-                root = new org.json.JSONObject();
-                org.json.JSONObject unit = new org.json.JSONObject();
-                unit.put("name", "workspace");
-                unit.put("version", 2);
-                root.put("unit", unit);
-            }
-            org.json.JSONObject tables = root.optJSONObject("tables");
-            if (tables == null) { tables = new org.json.JSONObject(); root.put("tables", tables); }
-            org.json.JSONObject workspaces = tables.optJSONObject("workspaces");
-            if (workspaces == null) { workspaces = new org.json.JSONObject(); tables.put("workspaces", workspaces); }
-            org.json.JSONObject global = root.optJSONObject("global");
-            if (global == null) { global = new org.json.JSONObject(); root.put("global", global); }
-            org.json.JSONArray ids = global.optJSONArray("workspaceIds");
-            if (ids == null) { ids = new org.json.JSONArray(); global.put("workspaceIds", ids); }
-            if (global.optJSONArray("archivedSessionIds") == null) global.put("archivedSessionIds", new org.json.JSONArray());
-            if (global.optJSONArray("pinnedSessionIds") == null) global.put("pinnedSessionIds", new org.json.JSONArray());
-
-            // 已有同样路径的工作区？→ 什么都不用做
-            String existingId = null;
-            java.util.Iterator<String> it = workspaces.keys();
-            while (it.hasNext()) {
-                String id = it.next();
-                org.json.JSONObject w = workspaces.optJSONObject(id);
-                if (w != null && path.equals(w.optString("path"))) { existingId = id; break; }
-            }
-            if (existingId != null) {
-                // 顺手把默认值指向它（仅当还没有默认值）
-                if (!global.has("defaultWorkspaceId")) {
-                    global.put("defaultWorkspaceId", existingId);
-                    backupThenWrite(store, root);
-                    Log.i(TAG, "default workspace: 已有记录，已设为默认 " + path);
-                }
-                return;
-            }
-            boolean hadNone = workspaces.length() == 0;
-            String id = java.util.UUID.randomUUID().toString();
-            String now = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
-                    .format(new java.util.Date());
-            org.json.JSONObject w = new org.json.JSONObject();
-            w.put("path", path);
-            w.put("title", title);
-            w.put("sessionIds", new org.json.JSONArray());
-            w.put("createdAt", now);
-            w.put("updatedAt", now);
-            workspaces.put(id, w);
-            ids.put(id);
-            global.put("initialized", true);
-            if (hadNone && !global.has("defaultWorkspaceId")) global.put("defaultWorkspaceId", id);
-            backupThenWrite(store, root);
-            Log.i(TAG, "default workspace: 已预置 " + path + (hadNone ? "（并设为默认）" : "（追加）"));
-        } catch (Throwable t) {
-            Log.w(TAG, "seedDefaultWorkspaceRecord failed", t);
-        }
-    }
-
-    /** 先备份再写（备份失败也继续写；只保留一份 .bak-seed）。 */
-    private void backupThenWrite(File store, org.json.JSONObject root) throws Exception {
-        try {
-            File bak = new File(store.getParentFile(), "workspace.json.bak-seed");
-            if (store.exists() && !bak.exists()) {
-                byte[] buf = new byte[64 * 1024];
-                java.io.FileInputStream in = new java.io.FileInputStream(store);
-                java.io.FileOutputStream out = new java.io.FileOutputStream(bak);
-                try {
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                } finally {
-                    try { in.close(); } catch (Throwable ignored) {}
-                    try { out.close(); } catch (Throwable ignored) {}
-                }
-            }
-        } catch (Throwable ignored) {}
-        writeFileText(store, root.toString(2) + "\n");
     }
 
     /** 退出确认对话框（浮动按钮与系统返回键共用） */    private void confirmExit() {
@@ -2351,7 +2230,7 @@ public class MainActivity extends Activity {
 
         GuidePage p1 = new GuidePage();
         p1.title = "存储权限"; p1.actionLabel = "去授权";
-        p1.desc = "读写手机上的文件：导入/导出内容、把 AI 生成的文件存到手机、写日志与运行数据。\n\n不给的话，AI 无法保存任何文件。";
+        p1.desc = "读写手机上的文件：导入/导出内容、把 AI 生成的文件存到手机、写日志与运行数据。\n\n暂不授权也可以使用应用专属工作区，访问共享文件会受限。";
         p1.provider = new StatusProvider() { @Override public boolean granted() {
             return checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE") == PackageManager.PERMISSION_GRANTED
                     && checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") == PackageManager.PERMISSION_GRANTED;
@@ -2859,21 +2738,11 @@ public class MainActivity extends Activity {
     // ============ AI 工作区（可选） ============
     private static final String KEY_WORKSPACE = "workspace_path";
 
-    /**
-     * v1.21（需求 1）：默认工作区 = 安卓用户能在文件管理器里一眼找到的路径。
-     *
-     * 为什么要有默认值：工作区原本要用户在应用内手动选目录（SAF 选择器），对不熟悉文件系统的
-     * 用户是门槛 —— 不选就没有工作区，AI 的文件操作落在内部目录，用户拿文件管理器也找不到产出。
-     * 这里给一个固定、可发现的默认值：
-     *   /sdcard/DeepSeekHarness/Workspace（文件管理器里就是「全部文件/DeepSeekHarness/Workspace」）
-     *
-     * 与"变体隔离"的取舍：本 App 有 4 个变体可共存，外部树用的是 /sdcard/&lt;变体目录&gt;；
-     * 但工作区按维护者要求用**共用**的 DeepSeekHarness/Workspace（用户视角更简单、更好找）。
-     * 若以后要按变体隔离，只改这一处即可。
-     */
-    /** DSH 自己的默认工作区（与 documentsDirectory 配置配套，见 ensureWorkspaceControllerConfig）。 */
+    /** 与 DSH 的 documentsDirectory 配套。未授权共享存储时优先使用应用专属目录。 */
+    private static final String WORKSPACE_SUFFIX = "deepseek-harness/default-workspace";
+
     private File defaultWorkspaceDir() {
-        return new File(android.os.Environment.getExternalStorageDirectory(), "deepseek-harness/default-workspace");
+        return new File(android.os.Environment.getExternalStorageDirectory(), WORKSPACE_SUFFIX);
     }
 
     /** 旧默认工作区（v1.21 之前用 /sdcard/DeepSeekHarness/Workspace）；仅用于"把旧偏好升级掉"的判断。 */
@@ -2898,18 +2767,37 @@ public class MainActivity extends Activity {
         try {
             File patch = new File(payload, "dshhome/profiles/web/cordis.patch.yml");
             String text = patch.exists() ? readFileText(patch) : "";
-            if (text.contains("documentsDirectory")) return;   // 已配好
-            String ext = android.os.Environment.getExternalStorageDirectory().getAbsolutePath();
+            File docs = Environment.getExternalStorageDirectory();
+            if (!isWritableDir(defaultWorkspaceDir())) {
+                File appDocs = getExternalFilesDir(null);
+                docs = appDocs != null && isWritableDir(new File(appDocs, WORKSPACE_SUFFIX))
+                        ? appDocs : getFilesDir();
+            }
+            String ext = docs.getAbsolutePath();
+            String marker = "# Android managed workspace";
+            String setting = "    documentsDirectory: " + ext;
             StringBuilder sb = new StringBuilder(text);
-            if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append('\n');
-            sb.append("\n# v1.21：Android 上内核解析不出「系统 Documents 目录」，直接导致\n")
-              .append("# `api/workspace/initializeDefault` 报 system Documents directory is unavailable on android，\n")
-              .append("# 默认工作区永远建不出来。这里用官方提供的 documentsDirectory 覆盖项指定一个可用目录，\n")
-              .append("# 最终默认工作区 = <documentsDirectory>/deepseek-harness/default-workspace。\n")
-              .append("- id: workspace-controller\n")
-              .append("  name: \"@deepseek-ai/dsh-api-workspace-controller\"\n")
-              .append("  config:\n")
-              .append("    documentsDirectory: ").append(ext).append('\n');
+            if (text.contains("documentsDirectory")) {
+                // 只升级旧版自动生成的默认路径，用户自己配置的路径保持不变。
+                int start = text.indexOf(marker);
+                if (start < 0) start = text.indexOf("# v1.21：Android 上内核解析不出");
+                if (start < 0) return;
+                int line = text.indexOf("    documentsDirectory: ", start);
+                if (line < 0) return;
+                int end = text.indexOf('\n', line);
+                if (end < 0) end = text.length();
+                String old = text.substring(line, end).trim().substring("documentsDirectory:".length()).trim();
+                File appDocs = getExternalFilesDir(null);
+                if (old.equals(ext) || !(old.equals(Environment.getExternalStorageDirectory().getAbsolutePath())
+                        || old.equals(getFilesDir().getAbsolutePath())
+                        || (appDocs != null && old.equals(appDocs.getAbsolutePath())))) return;
+                sb.replace(line, end, setting);
+            } else {
+                sb.append("\n").append(marker).append("\n")
+                  .append("- id: workspace-controller\n")
+                  .append("  name: \"@deepseek-ai/dsh-api-workspace-controller\"\n")
+                  .append("  config:\n").append(setting).append('\n');
+            }
             File parent = patch.getParentFile();
             if (parent != null && !parent.exists()) parent.mkdirs();
             writeFileText(patch, sb.toString());
@@ -2956,12 +2844,12 @@ public class MainActivity extends Activity {
     /** 应用专属外部目录（Android 11+ 无需任何存储权限即可写；文件管理器里通常也能看到 Android/data/<pkg>/files）。 */
     private File appExternalWorkspaceDir() {
         File ext = getExternalFilesDir(null);
-        return ext == null ? null : new File(ext, "Workspace");
+        return ext == null ? null : new File(ext, WORKSPACE_SUFFIX);
     }
 
     /** 应用内部目录（永远可写，作为最后兜底；用户看不到，但保证引擎 cwd 有效）。 */
     private File appInternalWorkspaceDir() {
-        return new File(getFilesDir(), "Workspace");
+        return new File(getFilesDir(), WORKSPACE_SUFFIX);
     }
 
     /** 判断某个路径是不是"我们自己算出来的默认/兜底目录"（用于决定能否升级到偏好目录）。 */
@@ -3019,22 +2907,21 @@ public class MainActivity extends Activity {
         return "'" + s.replace("'", "'\\''") + "'";
     }
 
-    /** 目录能创建且能写入（写一个探针文件再删掉）。 */
+    /** 引擎必须能进入、列出并写入工作区。仅获写权限时，创建文件可能成功但 cd 会失败。 */
     private boolean isWritableDir(File dir) {
-        java.io.FileOutputStream fos = null;
+        File probe = null;
         try {
-            if (!dir.exists() && !dir.mkdirs()) return false;
-            File probe = new File(dir, ".dsh-write-probe");
-            fos = new java.io.FileOutputStream(probe);
-            fos.write('1');
-            fos.close();
-            fos = null;
-            probe.delete();
+            if (!dir.isDirectory() && !dir.mkdirs()) return false;
+            if (!dir.canRead() || !dir.canExecute()) return false;
+            probe = File.createTempFile(".dsh-write-", ".tmp", dir);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(probe)) {
+                out.write(1);
+            }
             return true;
-        } catch (Throwable t) {
+        } catch (java.io.IOException | SecurityException e) {
             return false;
         } finally {
-            try { if (fos != null) fos.close(); } catch (Throwable ignored) {}
+            if (probe != null && !probe.delete()) Log.w(TAG, "无法移除工作区探针 " + probe);
         }
     }
 
@@ -3585,7 +3472,7 @@ public class MainActivity extends Activity {
         // 每次启动强制覆盖（旧 jar 残留会导致加载旧版崩溃：NoSuchMethodException / ClassNotFoundException）。
         try {
             File extDir = new File(Environment.getExternalStorageDirectory(), pkgRoot() + "/vscreen");
-            if (extDir.exists() || extDir.mkdirs()) {
+            if (isWritableDir(extDir)) {
                 File out = new File(extDir, "vscreen_shizuku.jar");
                 InputStream in = getAssets().open("vscreen_shizuku.jar");
                 writeStreamAtomic(out, in);       // 原子写：这个 jar 会被 app_process 加载
@@ -3599,8 +3486,8 @@ public class MainActivity extends Activity {
                     writeStreamAtomic(out, in2);
                     in2.close();
                     gotHash = sha256Of(out);
-                    if (!wantHash.isEmpty() && !wantHash.equalsIgnoreCase(gotHash)) {
-                        Log.w(TAG, "vscreen jar 重写后仍不符（" + gotHash + "），虚拟屏将被拒绝启动");
+                    if (wantHash.isEmpty() || !wantHash.equalsIgnoreCase(gotHash)) {
+                        throw new IOException("vscreen jar 重写后仍无法验证");
                     }
                 }
                 return out;
@@ -3725,6 +3612,11 @@ public class MainActivity extends Activity {
     }
 
     // ============ 引擎启动（原逻辑）============
+    // 同一进程的 Activity 重建、向导预热和用户启动共享同一棵载荷和同一对端口。
+    // 串行处理，避免多个解压任务互相删除临时文件或重复启动 Node。
+    private static final java.util.concurrent.ExecutorService ENGINE_BOOT =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
     private void startEngine() { startEngine(false); }
 
     /**
@@ -3753,14 +3645,10 @@ public class MainActivity extends Activity {
         }
         // v1.10（Operit 方案）：不再请求 MediaProjection 授权（用户反感弹窗；Operit 主 App 也不用）。
         // 虚拟屏承载外部 App 内容由 PUBLIC|PRESENTATION 建屏实现（真机 Android 15 验证）。
-        new Thread(new Runnable() {
+        ENGINE_BOOT.execute(new Runnable() {
             @Override public void run() {
+                if (isDestroyed() || isFinishing()) return;
                 try {
-                    // v1.5.4：已移除「端口冲突自动换端口」（resolveEnginePort/portInUse/saveEnginePort/engine_port 持久化），
-                    // 引擎固定默认端口启动，用于排查慢启动是否与端口探测相关。
-                    // 通知通道在后台线程启动（端口 = enginePort+1）。
-                    startNotifyServer();
-
                     File payload = payloadDir();
                     // v1.12：解压与启动拆开。「解压文件」把 extractOnlyMode 置 true，跑到下面
                     // ensurePatchConfig 为止就返回；「启动引擎」复用同一入口，但 filesPreparedThisBoot
@@ -3775,7 +3663,7 @@ public class MainActivity extends Activity {
                     // 修复：node 恒从内部存储（files/payload/dshroot）读内核（快、可靠）；
                     // 外部目录仅作【内部空间不足】时的回退，以及保留 .nomedia/相册保护等兼容逻辑。
                     File externalRoot = new File(Environment.getExternalStorageDirectory(), pkgRoot());
-                    boolean useExternal = externalDshrootWritable(externalRoot);
+                    boolean useExternal = isWritableDir(externalRoot);
 
                     // 后台清理上次「清空」遗留的 .trash-* 目录（rename 后后台删除未完成），不阻塞启动。
                     if (useExternal) {
@@ -3899,9 +3787,12 @@ public class MainActivity extends Activity {
                         ui.post(new Runnable() { @Override public void run() { conExtractDone(); } });
                         return;
                     }
+                    if (isDestroyed() || isFinishing() || engineStartAborted) return;
+                    startNotifyServer();
                     // v1.21：默认插件 —— 先把内置包注册进 profile（同步、秒级，必须在引擎启动前完成），
                     // 再另起线程跑"联网安装"兜底（内置包在时它会直接跳过）。
                     ensureDefaultPluginRegisteredSync(payload);
+                    patchInstalledRemotePlugin(payload);
                     ensureDefaultPluginsAsync(payload);
                     // v1.21：Android 上内核解析不出系统 Documents 目录 → 默认工作区永远建不出来
                     //（真机日志：initializeDefault 返回 "system Documents directory is unavailable on android"）。
@@ -3924,7 +3815,7 @@ public class MainActivity extends Activity {
                     } });
                 }
             }
-        }, "engine-boot").start();
+        });
     }
 
     /** v1.7：启动失败时把引擎日志尾部与状态写进外部目录，用户无需 adb 即可反馈排查。 */
@@ -3970,7 +3861,7 @@ public class MainActivity extends Activity {
      *        常量留在 v2 → 上面那句 contains() 恒为 false → 每次启动都判「配置不完整」
      *        并从 payload 刷新官方配置，用户在 dshhome/cordis.patch.yml 上的改动被反复擦掉
      *        （issue #33「引擎 boot 时重写全部配置」）。
-     *        今后改 yml 的 marker，必须同步改这一处（共四份源码）。 */
+     *        改 yml 的 marker 时同步更新本常量。 */
     private static final String PATCH_CONFIG_MARKER = "dsh-android-patch: v4";
 
     private void ensurePatchConfig(File payload) {
@@ -3995,52 +3886,25 @@ public class MainActivity extends Activity {
     }
 
     // ============ ① 端口冲突处理 ============
-    /** 判断端口上是否真的是 DSH 引擎（而非任意 HTTP 服务/占位页）。
-     *  强特征：首页 HTML 含 <title>DeepSeek Harness</title>（占位服务/Termux busy 页不会恰好相同）。
-     *  v1.5.1 修复：旧 healthOk() 只认"任意 HTTP 响应(200-499)"，占位服务返回 200 时被误判为
-     *  引擎健康 → 不换端口、node 不启动、WebView 显示占位内容。 */
+    /** 探测不使用登录令牌，也不接受任意重定向或任意 401 作为就绪信号。 */
     private boolean isDshEngine(int port) {
         HttpURLConnection c = null;
         try {
-            // 0.1.5：首页需要 token（否则 401 authentication required）。
-            // ⚠ 探测「绝不能带 token」：token 是一次性的（用过即废），若被探测吃掉，
-            // 随后 WebView 拿同一个 token 加载就会 401（用户看到的白屏/黑字就是这个）。
-            // 探测只用不带 token 的 /：401 + DSH 专属正文 也足以证明“是本引擎且在跑”。
-            String probe = "http://127.0.0.1:" + port + "/";
-            c = (HttpURLConnection) new URL(probe).openConnection();
+            c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/").openConnection();
             c.setConnectTimeout(1200);
             c.setReadTimeout(1500);
             c.setRequestProperty("User-Agent", "dsh-probe");
-            // 0.1.5：带 token 访问首页会返回 303 + Set-Cookie（浏览器会话 cookie），
-            // 而 HttpURLConnection 默认不保存 cookie → 跟随重定向后又变 401 → 探测永远失败
-            // （旧实现表现为干等 90 秒超时才进兜底）。这里不跟随重定向，把 303/302
-            // 直接当作“引擎已就绪且 token 有效”，正文标题校验只在普通 200 路径上做。
             c.setInstanceFollowRedirects(false);
             int code = c.getResponseCode();
-            if (code == 303 || code == 302) return true;
-            if (code == 401) {
-                // v1.12：0.1.5 引擎未带 token 时返回 401 + DSH 专属正文。
-                // 旧实现直接当“不是引擎” → 引擎明明在跑，控制台与健康探测却永远判未就绪
-                // （用户实测：点完「启动引擎」界面又退回「启动引擎」）。
-                String b401 = conReadBody(c, 4096);
-                return b401 != null && b401.indexOf("dsh web authentication required") >= 0;
-            }
-            if (code < 200 || code >= 500) return false;
-            InputStream in = c.getInputStream();
-            // v1.5.5 修复：首页实际约 14KB（13KB 内联脚本在前，<title> 位于页面末尾第 13.4KB 处），
-            // 旧实现只读前 4096 字节 → 永远匹配不到 → waitForServer 干等 90s 超时（慢启动根因）。
-            // 改为读完整页（上限 256KB，本地读取 <50ms）。
-            ByteArrayOutputStream body = new ByteArrayOutputStream();
-            byte[] chunk = new byte[8192];
-            int total = 0;
-            int r;
-            while ((r = in.read(chunk)) > 0 && total < 262144) {
-                body.write(chunk, 0, r);
-                total += r;
-            }
-            try { in.close(); } catch (Throwable ignored) {}
-            return body.toString("UTF-8").contains("<title>DeepSeek Harness</title>");
-        } catch (Throwable t) {
+            if (code != 401 && code != 200) return false;
+            String body = conReadBody(c, 262144);
+            if (body == null) return false;
+            if (code == 200) return body.contains("<title>DeepSeek Harness</title>");
+            // 0.3.0-rc.1 把未登录的纯文本响应换成了可交互的配对页。
+            return body.contains("dsh web authentication required")
+                    || (body.contains("id=\"auth-card\"") && body.contains("id=\"token-form\"")
+                        && body.contains("dsh-device-pairing"));
+        } catch (IOException e) {
             return false;
         } finally {
             if (c != null) c.disconnect();
@@ -5102,20 +4966,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // 探测外部公共目录是否可写（不需要"所有文件访问"时也能降级内部）
-    private boolean externalDshrootWritable(File externalRoot) {
-        try {
-            if (!externalRoot.exists() && !externalRoot.mkdirs()) return false;
-            File probe = new File(externalRoot, ".probe");
-            if (!probe.createNewFile()) return false;
-            probe.delete();
-            return true;
-        } catch (Throwable t) {
-            Log.w(TAG, "external dshroot not writable, fallback to internal", t);
-            return false;
-        }
-    }
-
     private String readAssetText(String asset) throws IOException {
         InputStream in = getAssets().open(asset);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -5255,6 +5105,10 @@ public class MainActivity extends Activity {
         final boolean internalPatch = "internal-patch".equals(mode);
         final boolean internalOnly = "internal".equals(mode) || internalPatch;
         final boolean dshrootOnly = "dshroot".equals(mode) || fast || additive;
+        // runtime/ 完全由 App 拥有：升级后旧版本留下的文件不会被 skipIfExists 覆盖，
+        // 完整性自检会一直报「文件数/字节数偏大」。与 dshroot 的孤儿清理同理，记录本次
+        // payload 的 runtime 文件名单，解压完把不在名单里的旧文件删掉。
+        final java.util.HashSet<String> runtimeNames = internalOnly ? new java.util.HashSet<String>() : null;
         if (!destInternal.exists() && !destInternal.mkdirs()) throw new IOException("mkdir failed: " + destInternal);
         // 进度文案按实际动作说：首次解压才叫"解压"，升级同步叫"同步"，别让用户以为又在重装
         final String progressLabel = extractProgressLabel(mode);
@@ -5287,6 +5141,9 @@ public class MainActivity extends Activity {
             if (payloadNames != null && name.startsWith("dshroot/")) {
                 boolean dirEntry = e.isDirectory() || name.endsWith("/");
                 payloadNames.add(dirEntry ? name.substring(0, name.length() - 1) : name);
+            }
+            if (runtimeNames != null && name.startsWith("runtime/") && !e.isDirectory() && !name.endsWith("/")) {
+                runtimeNames.add(name);
             }
             if (e.isDirectory() || name.startsWith("__MACOSX/") || name.startsWith("META-INF/")) { zis.closeEntry(); continue; }
             boolean isDshroot = name.startsWith("dshroot/");
@@ -5383,16 +5240,8 @@ public class MainActivity extends Activity {
                 } finally {
                     fos.close();
                 }
-                if (!tmp.renameTo(target)) {
-                    try { tmp.delete(); } catch (Throwable ignored) {}
-                    FileOutputStream fos2 = new FileOutputStream(target);       // 退回直接覆盖
-                    try {
-                        int n;
-                        while ((n = zis.read(buf)) > 0) fos2.write(buf, 0, n);
-                    } finally {
-                        fos2.close();
-                    }
-                }
+                // ZIP 条目已经读完。回退写入必须复制临时文件，不能再读 zis。
+                finishAtomic(tmp, target);
                 // v1.13.5：dex 必须「不可写」——Android 14+ 的 ART 拒绝加载可写 dex
                 // （logcat: SecurityException: Writable dex file … is not allowed → 进程直接
                 //  SIGABRT/exit 134，终端上只看到一个 Aborted）。payload.zip 内所有条目都不带
@@ -5413,9 +5262,7 @@ public class MainActivity extends Activity {
         // 增量补齐收尾：清理"新树里已不存在"的顶层插件包，防止旧副本被 Node 优先解析。
         // 只清 @deepseek-ai 插件层（包管理范畴，AI 不会改），不动整棵树。
         if (additive && addPkgs != null && !addPkgs.isEmpty()) {
-            // ⚠ 必须同时覆盖「嵌套层」：插件包实际都在
-            //   dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/
-            // 只扫顶层（里面只有 dsh 自己）等于什么都不清。
+            // 兼顾现有顶层结构与旧版嵌套目录。
             final String NESTED_DIR = "dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai";
             File[] scope = {
                     new File(destInternal, NESTED_DIR),
@@ -5448,8 +5295,48 @@ public class MainActivity extends Activity {
             lastHealOrphans = orphans;
             if (orphans > 0) Log.i(TAG, "dshroot heal: 覆盖写入 " + written + " 个，清理陈旧内核包 " + orphans + " 个");
         }
+        if (runtimeNames != null && !runtimeNames.isEmpty()) pruneRuntimeOrphans(destInternal, runtimeNames);
         Log.i(TAG, "extracted " + written + " entries (external=" + (externalRoot != null) + ", mode=" + mode + ")");
         if (failed > 0) throw new IOException("有 " + failed + " 个文件写不进去，首个：" + firstFail);
+    }
+
+    /**
+     * 清陈旧 runtime 文件（升级自旧版本时旧文件会一直留下）。
+     *
+     * <p>runtime/ 是 App 完全拥有、完整性自检严格比对的区域。payload 里已经没有的文件
+     * 可能是旧 Node/库/工具，必须删掉；但两类东西不在 payload 里却是合法的：
+     * 运行期生成的 etc/cacert.pem、etc/gitconfig，以及按 LINKS.txt 重建的 soname/
+     * coreutils 别名。别名由 applyLinks 在解压后重建，这里先按名单豁免。
+     *
+     * @param payload      payload 根目录（runtime/ 的父目录）
+     * @param payloadNames 本次 payload.zip 中 runtime/ 下的文件全名（含 "runtime/" 前缀）
+     */
+    private void pruneRuntimeOrphans(File payload, java.util.HashSet<String> payloadNames) {
+        File runtime = new File(payload, "runtime");
+        if (!runtime.isDirectory()) return;
+        java.util.HashMap<String, String> libAliases = readLinks(new File(runtime, "lib/LINKS.txt"));
+        java.util.HashMap<String, String> binAliases = readLinks(new File(runtime, "bin/LINKS.txt"));
+        int removed = 0;
+        java.util.ArrayDeque<File> q = new java.util.ArrayDeque<File>();
+        q.add(runtime);
+        while (!q.isEmpty()) {
+            File f = q.poll();
+            File[] cs = f.listFiles();
+            if (cs == null) continue;
+            for (int i = 0; i < cs.length; i++) {
+                if (cs[i].isDirectory()) { q.add(cs[i]); continue; }
+                String rel = relativize(runtime, cs[i]);
+                if (payloadNames.contains("runtime/" + rel)) continue;
+                if (rel.equals("etc/cacert.pem") || rel.equals("etc/gitconfig")) continue;
+                if (rel.startsWith("lib/") && libAliases.containsKey(rel.substring(4))) continue;
+                if (rel.startsWith("bin/") && binAliases.containsKey(rel.substring(4))) continue;
+                if (cs[i].delete()) {
+                    removed++;
+                    if (removed <= 20) Log.i(TAG, "runtime prune: " + rel);
+                }
+            }
+        }
+        if (removed > 0) Log.i(TAG, "runtime prune: removed " + removed + " stale file(s)");
     }
 
     /**
@@ -5537,6 +5424,9 @@ public class MainActivity extends Activity {
 
     // 判断某条目是否属于官方强制覆盖白名单（外部 dshroot 也随 APK 更新）。
     private boolean isForceOverwrite(String name) {
+        for (String p : BuildVariant.PATCH_PREFIXES) {
+            if (name.startsWith(p)) return true;
+        }
         for (String p : FORCE_OVERWRITE_PREFIXES) {
             if (name.startsWith(p)) return true;
         }
@@ -5863,55 +5753,28 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String commandPath(File payload) {
+        File wrappers = new File(payload, "bin/emu");
+        String prefix = wrappers.isDirectory() ? wrappers.getAbsolutePath() + ":" : "";
+        return prefix + new File(payload, "bin").getAbsolutePath()
+                + ":" + new File(payload, "runtime/bin").getAbsolutePath();
+    }
+
     private void setExecutables(File payload) {
-        String[] execs = {"runtime/bin/node", "bin/bash", "runtime/bin/rg", "runtime/bin/curl",
-                // v1.15.3 内置 pnpm 的 wrapper：插件管理「添加插件」靠它解析 pnpm；
-                // 解压不保留执行位，必须每次启动 chmod，否则子进程报「找不到命令」(127)
-                "bin/pnpm",
-                // v1.15.5 内置 git：插件管理「添加 GitHub 地址」要先 git ls-remote 探活；
-                // 解压同样不保留执行位，不加就没有 x 位 → 子进程报「找不到命令」
-                "bin/git",
-                // v1.15.8 内置 git 的远程助手：与 bin/git 同因（zip 不保留执行位）。
-                // 缺了它 → git 能找到 exec-path 却执行不了助手，报
-                // "git: 'remote-https' is not a git command"（真机 A/B 实测复现）。
-                "git/libexec/git-core/git-remote-https",
-                "git/libexec/git-core/git-remote-http",
-                // v1.16.0 内置 python / npm：与 pnpm、git 同因（解压不保留执行位，不加就 127）。
-                // python 的两个 wrapper 是 sh 脚本，真正要可执行的是 python/bin/python3.14（ELF）。
-                "bin/python3",
-                "bin/python",
-                "python/bin/python3.14",
-                // v1.16.0 内置 npm / npx：node 本体早在 payload 里（引擎就跑在它上面），
-                // 缺的只是这两个 JS 入口 —— 不加 x 位则 AI 的 `npm install` 报 127。
-                "bin/npm",
-                "bin/npx",
-                // v1.16.1 内置 pip：python 自带的 ensurepip 在 Termux deb 里没带 wheel，
-                // 所以 pip 是「直接解进 site-packages」 的（同因：解压不保留执行位）。
-                "bin/pip",
-                "bin/pip3"};
-        for (String p : execs) {
-            File f = new File(payload, p);
-            if (f.exists()) f.setExecutable(true, false);
-        }
-        // 本版（W3）：runtime/bin 里现在是一整套 GNU 工具（grep/sed/gawk/coreutils/…）与设备内
-        // 构建链（aapt2/ecj/dx）。逐个列名字不现实，直接整目录给执行位 —— payload.zip 的
-        // unix 权限全为 0（external_attr=0），不给 x 位这些工具会报"找不到命令"。
-        File binDir = new File(payload, "runtime/bin");
-        File[] bins = binDir.listFiles();
-        if (bins != null) {
-            for (File b : bins) {
-                if (b.isFile()) b.setExecutable(true, false);
+        // ZIP entries do not preserve Unix execute bits. Only mark files in command directories.
+        for (String dir : new String[]{"runtime/bin", "bin", "bin/emu"}) {
+            File[] commands = new File(payload, dir).listFiles();
+            if (commands == null) continue;
+            for (File file : commands) {
+                if (file.isFile() && !file.getName().equals("LINKS.txt") && !file.getName().endsWith(".env")) {
+                    file.setExecutable(true, false);
+                }
             }
         }
-        // 本版：payload 根 bin/ 也整目录补执行位（bash/git/npm/pnpm… 以及 payload-extra 的
-        // mirror-get）。实测（安卓 agent 报告）：payload.zip 不保存权限位，mirror-get 解出来是
-        // 0600 且无 x 位 → 直接调用报 Permission denied；逐个列名字容易漏（新加附加件就忘一次）。
-        File pbinDir = new File(payload, "bin");
-        File[] pbins = pbinDir.listFiles();
-        if (pbins != null) {
-            for (File b : pbins) {
-                if (b.isFile()) b.setExecutable(true, false);
-            }
+        for (String name : new String[]{"git/libexec/git-core/git-remote-https",
+                "git/libexec/git-core/git-remote-http", "python/bin/python3.14"}) {
+            File file = new File(payload, name);
+            if (file.isFile()) file.setExecutable(true, false);
         }
     }
 
@@ -6155,7 +6018,7 @@ public class MainActivity extends Activity {
         // 引擎每次启动都崩在解析、App 反复重拉（表现：界面一直闪、一直计时）。
         conHealPatchConfig();
 
-        // 注意：Android 兼容补丁（禁用 llm-pi-ai/sandbox/bash-sandbox 的 cordis.patch.yml）
+        // 注意：Android 兼容补丁（禁用 bash-sandbox/pwsh-sandbox 的 cordis.patch.yml）
         // 位于 $DSH_HOME/cordis.patch.yml，由 dsh profile-boot 的 homePatches 自动加载，
         // 无需 --patch 参数（重复传入会导致 duplicate loader entry 崩溃）。
 
@@ -6179,7 +6042,7 @@ public class MainActivity extends Activity {
             }
         }
         final String nodeArgs = " --expose-internals " + shq(binjs.getAbsolutePath())
-                + " web --host 127.0.0.1 --port " + enginePort;
+                + " web --no-open --host 127.0.0.1 --port " + enginePort;
         ProcessBuilder pb;
         if (wsDir != null) {
             Log.i(TAG, "engine cwd -> " + wsDir.getAbsolutePath() + "（经 shell cd 保证）");
@@ -6188,7 +6051,7 @@ public class MainActivity extends Activity {
         } else {
             Log.i(TAG, "engine cwd -> (未设置工作区，保持默认)");
             pb = new ProcessBuilder(node.getAbsolutePath(), "--expose-internals",
-                    binjs.getAbsolutePath(), "web", "--host", "127.0.0.1", "--port", String.valueOf(enginePort));
+                    binjs.getAbsolutePath(), "web", "--no-open", "--host", "127.0.0.1", "--port", String.valueOf(enginePort));
         }
         // v1.21：把这次的判定事实落盘（控制台「日志→分享」会带上），真机出问题时一眼可见
         writeWorkspaceDiag(wsDir);
@@ -6238,8 +6101,7 @@ public class MainActivity extends Activity {
         // npm 的默认前缀是 <payload>/runtime（payload 内，升级会被覆盖），所以内置 npm 的 wrapper
         // 把它改到 $HOME/.npm-global（HOME = filesDir，可写且跨版本升级保留，见下一行）；
         // 但装出来的命令落在 <HOME>/.npm-global/bin，不显式加进 PATH 则 AI 找不到。
-        env.put("PATH", bin.getAbsolutePath() + ":" +
-                new File(payload, "runtime/bin").getAbsolutePath() + ":" +
+        env.put("PATH", commandPath(payload) + ":" +
                 new File(getFilesDir(), ".npm-global/bin").getAbsolutePath() + ":/system/bin:/system/xbin");
         env.put("HOME", getFilesDir().getAbsolutePath());
         env.put("DSH_HOME", home.getAbsolutePath());
@@ -6348,41 +6210,28 @@ public class MainActivity extends Activity {
                         extFos = new FileOutputStream(extLogFile, true);
                     } catch (Throwable ignored) {
                     }
-                    InputStream is = proc.getInputStream();
-                    byte[] b = new byte[4096];
-                    int n;
-                    String carry = "";
-                    while ((n = is.read(b)) > 0) {
-                        fos.write(b, 0, n);
-                        fos.flush();
-                        if (extFos != null) {
-                            try { extFos.write(b, 0, n); extFos.flush(); } catch (Throwable ignored) {}
+                    // 按行读，避免 UTF-8 或一次性登录地址跨缓冲区被截断。
+                    java.io.BufferedReader reader = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(proc.getInputStream(), "UTF-8"));
+                    String line;
+                    final String prefix = "dsh web: " + homeUrl() + "/?token=";
+                    while ((line = reader.readLine()) != null) {
+                        if (line.startsWith(prefix)) {
+                            String url = line.substring("dsh web: ".length()).trim().split("\\s+", 2)[0];
+                            engineTokenUrl = url;
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("engine_url", url).apply();
+                            Log.i(TAG, "engine token url captured");
                         }
-                        // 本版：把 DSH 内部日志（dshhome/logs/*.log）也汇进这个文件 ——
-                        // 插件加载期的 warn/error 只在那边，用户分享的却是 dsh-web.log。
+                        String safe = line.replaceAll("([?&]token=)[^&\\s]+", "$1[redacted]");
+                        byte[] b = (safe + "\n").getBytes("UTF-8");
+                        fos.write(b);
+                        if (extFos != null) {
+                            try { extFos.write(b); } catch (IOException ignored) {}
+                        }
+                        if (!safe.isEmpty()) Log.i(TAG, "node: " + safe);
                         if (System.currentTimeMillis() - dshLogPumpAt > 5000L) {
                             dshLogPumpAt = System.currentTimeMillis();
                             pumpDshLogs();
-                        }
-                        // v1.12：一次 read 可能在行中间断开，token URL 会被截成两半 → 拼接后再切行
-                        String s = carry + new String(b, 0, n, "UTF-8");
-                        int cut = s.lastIndexOf('\n');
-                        carry = cut >= 0 ? s.substring(cut + 1) : s;
-                        String parse = cut >= 0 ? s.substring(0, cut) : "";
-                        for (String line : parse.split("\n")) {
-                            String t = line.trim();
-                            if (!t.isEmpty()) Log.i(TAG, "node: " + t);
-                            // 0.1.5 认证：引擎打印 "dsh web: http://127.0.0.1:3080/?token=..."，
-                            // 解析出来供健康探测与 WebView 首次加载使用。
-                            int at = t.indexOf("http://127.0.0.1");
-                            int tk = t.indexOf("?token=");
-                            if (at >= 0 && tk > at) {
-                                String u = t.substring(at);
-                                int sp = u.indexOf(' ');
-                                if (sp > 0) u = u.substring(0, sp);
-                                engineTokenUrl = u;
-                                Log.i(TAG, "engine token url captured");
-                            }
                         }
                     }
                 } catch (IOException e) {
@@ -6427,7 +6276,7 @@ public class MainActivity extends Activity {
         while (true) {
         long deadline = System.currentTimeMillis() + 90000;
         while (System.currentTimeMillis() < deadline) {
-            if (engineStartAborted) return;   // v1.13：用户点了「停止」→ 立即收手，别再刷“已等待 N 秒”
+            if (isDestroyed() || isFinishing() || engineStartAborted) return;   // v1.13：用户点了「停止」→ 立即收手，别再刷“已等待 N 秒”
             if (healthOk()) { loadHome(); return; }
             long waited = (System.currentTimeMillis() - start) / 1000;
             setStatus("正在启动 DeepSeek Harness…（已等待 " + waited + " 秒）");
@@ -6589,6 +6438,7 @@ public class MainActivity extends Activity {
         startWatchdog();
         ui.post(new Runnable() {
             @Override public void run() {
+                if (isDestroyed() || isFinishing()) return;
                 hideSplashAndProgress();
                 webView.loadUrl(webHomeUrl());
             }
@@ -6820,26 +6670,6 @@ public class MainActivity extends Activity {
         // 引擎真的就绪 → 漬零连续失败计数（供安全模式提示用）。
         if (up) resetBootFailures();
         return up;
-    }
-
-    /**
-     * 从引擎日志尾部把最新一条 token URL 捞回来。
-     * 适用：引擎已经在跑、但本次 App 进程没抓到那条启动输出（例：App 被杀后重开、
-     * 引擎此前已被拉起）。不捞的话 WebView 只能不带 token 加载 → 401 认证页。
-     */
-    private String conTokenFromLog() {
-        try {
-            File f = conLogFile();
-            if (!f.exists()) return null;
-            String tail = conTailOf(f, 300);
-            int at = tail.lastIndexOf("http://127.0.0.1");
-            if (at < 0) return null;
-            int tk = tail.indexOf("?token=", at);
-            if (tk < 0) return null;
-            int end = tk + 7;
-            while (end < tail.length() && !" \r\n\t".contains(String.valueOf(tail.charAt(end)))) end++;
-            return tail.substring(at, end);
-        } catch (Throwable t) { return null; }
     }
 
     private void showConsole() {
@@ -10627,10 +10457,10 @@ public class MainActivity extends Activity {
         if (consoleLayer != null) consoleLayer.setVisibility(View.GONE);
         if (consoleLayerBox != null) consoleLayerBox.setVisibility(View.GONE);   // v1.17.4：背景图一起收
         if (conTick != null) conTick.removeCallbacks(consoleTick);
-        // 没有 token 时先从日志里捞回来（否则 WebView 只能 401 认证页 → 白屏）
+        // 进程重建时只读私有偏好，避免把登录令牌写进共享日志。
         if (engineTokenUrl == null) {
-            String u = conTokenFromLog();
-            if (u != null) engineTokenUrl = u;
+            String u = getSharedPreferences(PREFS, MODE_PRIVATE).getString("engine_url", "");
+            if (u.startsWith(homeUrl() + "/?token=")) engineTokenUrl = u;
         }
         loadHome();
     }
@@ -13764,10 +13594,10 @@ public class MainActivity extends Activity {
                 catch (Throwable ignored) {}
             }
             sb.append("--- 候选目录 ---\n");
-            appendProbe(sb, "1 共享 /sdcard/DeepSeekHarness/Workspace", defaultWorkspaceDir());
+            appendProbe(sb, "1 共享 /sdcard/deepseek-harness/default-workspace", defaultWorkspaceDir());
             appendProbe(sb, "2 变体 /sdcard/" + pkgRoot() + "/Workspace", variantWorkspaceDir());
-            appendProbe(sb, "3 应用外部 files/Workspace", appExternalWorkspaceDir());
-            appendProbe(sb, "4 应用内部 filesDir/Workspace", appInternalWorkspaceDir());
+            appendProbe(sb, "3 应用外部默认工作区", appExternalWorkspaceDir());
+            appendProbe(sb, "4 应用内部默认工作区", appInternalWorkspaceDir());
             sb.append("engine cwd = ").append(engineCwd == null ? "(未设置)" : engineCwd.getAbsolutePath()).append('\n');
             File out = new File(getFilesDir(), "workspace-diag.txt");
             java.io.FileOutputStream fos = new java.io.FileOutputStream(out, false);

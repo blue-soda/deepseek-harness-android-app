@@ -15,7 +15,7 @@
 ## 用法
 
 ```bash
-# 1) 推工具（root；模拟器需 -writable-system，并先补 guest 库：tools/emu-guestlibs.sh）
+# 1) 推工具（root；模拟器需 -writable-system，并先补 guest 库：tools/emu-arm64libs.py）
 adb root
 adb push tools/boot-timing/preload.mjs      /data/local/tmp/boot-preload.mjs
 adb push tools/boot-timing/boot-run.sh      /data/local/tmp/boot-run.sh

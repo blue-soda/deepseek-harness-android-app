@@ -1,0 +1,50 @@
+--- a/node_modules/node-addon-require-builtin/lib/index.js
++++ b/node_modules/node-addon-require-builtin/lib/index.js
+@@ -1,4 +1,5 @@
+ "use strict";
++// Android has no matching native binding. The app starts Node with --expose-internals.
+ var __importDefault = (this && this.__importDefault) || function (mod) {
+     return (mod && mod.__esModule) ? mod : { "default": mod };
+ };
+@@ -7,16 +8,36 @@
+ exports.isAllowedInternalId = isAllowedInternalId;
+ exports.getBindingInfo = getBindingInfo;
+ const node_path_1 = __importDefault(require("node:path"));
+-const { createEntryApi } = require('node-addon-native-custom-loader');
+-const api = createEntryApi(node_path_1.default.resolve(__dirname, '..'));
++const node_module_1 = require("node:module");
++const requireInternal = (0, node_module_1.createRequire)(__filename);
++let native = null;
++let nativeFailure = null;
++try {
++    const { createEntryApi } = require('node-addon-native-custom-loader');
++    native = createEntryApi(node_path_1.default.resolve(__dirname, '..'));
++}
++catch (error) {
++    nativeFailure = error;
++}
++/** 内部模块访问：优先原生绑定，退化到 --expose-internals 下的普通 require。 */
+ function requireBuiltin(moduleId) {
+-    return api.requireBuiltin(moduleId);
++    if (native)
++        return native.requireBuiltin(moduleId);
++    return requireInternal(moduleId);
+ }
+ function isAllowedInternalId(moduleId) {
+-    return api.isAllowedInternalId(moduleId);
++    if (native)
++        return native.isAllowedInternalId(moduleId);
++    /* 回退路径下由 Node 自身的 --expose-internals 门禁决定可访问范围。 */
++    return true;
+ }
+ function getBindingInfo() {
+-    return api.getBindingInfo();
++    if (native)
++        return native.getBindingInfo();
++    return {
++        binding: 'js-fallback',
++        reason: nativeFailure ? String(nativeFailure && nativeFailure.message || nativeFailure) : 'native binding unavailable',
++    };
+ }
+ exports.default = {
+     requireBuiltin,

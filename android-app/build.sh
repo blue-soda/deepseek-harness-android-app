@@ -1,4 +1,4 @@
-#!/system/bin/sh
+#!/usr/bin/env bash
 # DeepSeek Harness 手机版 APK 构建脚本
 # 需要开发环境（runtime/dshroot/.dsh 等），路径可通过环境变量覆盖
 set -e
@@ -72,38 +72,8 @@ for _c in python3 python py; do
   _p="$(command -v "$_c" 2>/dev/null || true)"
   if [ -n "$_p" ] && "$_p" -c 'import sys' >/dev/null 2>&1; then PY_BIN="$_p"; break; fi
 done
-if [ -n "$PY_BIN" ]; then
-  _java_files=$(find "$P/src" -name '*.java' 2>/dev/null)
-  # shellcheck disable=SC2086
-
-# ── ESM 语法闸门（本版新增）──────────────────────────────────────────────────
-# 我们把「Android 环境陷阱」注入到内核插件的**工具描述模板字面量**里，一旦文本含反引号，
-# 模板会提前闭合 → 运行时 compileSourceTextModule 抛 SyntaxError（`node --check` 抓不到，
-# 它按 CJS 解析 ESM 文件）。真实事故：dsh-tool-bash 编译失败 → tool-bash 永远起不来 →
-# 所有 agent preset 报 "tool-bash: never started"。
-# ⚠ 必须检查 **staging 里的对应文件**：overlay 目录只放被改的文件、没有 package.json，
-#   按 overlay 路径判定 ESM/CJS 会误判成 CJS 而跳过（第一版闸门就这么漏掉了它）。
-if command -v node >/dev/null 2>&1; then
-  _esm_files=""
-  while IFS= read -r _f; do
-    _rel="${_f#"$P/../dsh-patches/overlay/"}"
-    _stage="$P/staging/dshroot/$_rel"
-    if [ -f "$_stage" ]; then _esm_files="$_esm_files $_stage"; else _esm_files="$_esm_files $_f"; fi
-  done <<EOF
-$(find "$P/../dsh-patches/overlay" -type f -name '*.js' 2>/dev/null)
-EOF
-  # shellcheck disable=SC2086
-  node --experimental-vm-modules "$P/../tools/esm-syntax-check.mjs" $_esm_files \
-    || { echo "!! ESM 语法闸门未通过（上面列出的文件编译失败）——修正后再构建"; exit 1; }
-else
-  echo "  （本机没有 node：跳过 ESM 语法闸门）"
-fi
-
-  "$PY_BIN" "$P/../tools/java-syntax-sanity.py" $_java_files || { echo "!! Java 语法体检未通过（见上）"; exit 1; }
-  echo "  Java 语法体检：$(printf '%s\n' "$_java_files" | grep -c . ) 个文件 ✓（$PY_BIN）"
-else
-  echo "  Java 语法体检：跳过（没找到可用的 python3/python/py）"
-fi
+[ -n "$PY_BIN" ] || { echo "!! 需要 Python 3 处理 Android 运行时"; exit 1; }
+find "$P/src" -name '*.java' -print0 | xargs -0 "$PY_BIN" "$P/../tools/java-syntax-sanity.py"
 
 echo "== 0/7 组装 payload =="
 # v1.19.0 硬闸门：payload 里的 JSON/YAML 绝不能带 UTF-8 BOM ——
@@ -146,22 +116,6 @@ default = default_sect
 [default_sect]
 activate = 1
 EOF
-
-cp -L "$H/runtime/bin/node" "$P/staging/runtime/bin/node"
-# Android 内置 ripgrep（grep/glob 工具用，@vscode/ripgrep 无 android 平台包）：
-# rg 由 dsh-tool-fs-search 在 @vscode/ripgrep 解析失败后回退查找（runtime/bin/rg）
-if [ -f "$H/runtime/bin/rg" ]; then
-  cp -L "$H/runtime/bin/rg" "$P/staging/runtime/bin/rg"
-  chmod +x "$P/staging/runtime/bin/rg"
-  echo "  内置 rg: runtime/bin/rg"
-# Android 内置 curl（AI 的 bash 工具用，Android 系统不带 curl）：
-# termux 静态构建（NDK r29，interpreter /system/bin/linker64），依赖 libcurl/libnghttp2/3/ngtcp2/libssh2/openssl
-if [ -f "$H/runtime/bin/curl" ]; then
-  cp -L "$H/runtime/bin/curl" "$P/staging/runtime/bin/curl"
-  chmod +x "$P/staging/runtime/bin/curl"
-  echo "  内置 curl: runtime/bin/curl"
-fi
-fi
 
 # 本版（W3）：runtime/bin 里的**全部**文件都要进包 —— GNU 工具集（grep/sed/gawk/coreutils/
 # findutils/diffutils/patch/less/tar/zip/unzip/xz/zstd/jq/openssl）与 W5 的设备内构建链
@@ -253,50 +207,42 @@ else
   echo "  !! 找不到 $APKSIG_JAR（build-tools 的 lib/apksigner.jar）—— 跳过设备内 apksig"
 fi
 
-for f in $(find "$H/runtime/lib" -maxdepth 1 -type f); do
-  cp -L "$f" "$P/staging/runtime/lib/"
-done
+# 基础归档中的 Node 26.4 不满足新内核要求。只修改 staging，保留下载缓存。
+find "$H/runtime/lib" -maxdepth 1 -type f -exec cp -L {} "$P/staging/runtime/lib/" \;
+"$PY_BIN" "$P/../tools/install-android-node.py" "$P/staging/runtime"
+# Termux 归档混用空格、Tab 和 CRLF。设备端按 Tab 拆分。
+normalize_links() {
+  # 设备只遍历一次清单。直接指向实体文件，避免别名排序影响首启。
+  "$PY_BIN" - "$1" <<'PYLINKS'
+import sys
+from pathlib import Path
 
-# ⚠ v1.18（B8）：devhome 里的 soname 别名（libicudata.so → libicudata.so.78.3 等）往往是**实体副本**
-#（payload.zip 存不了符号链接，解压出来就是真文件）。上面的批量复制会把它们一起带进包，
-# 于是设备侧真的存在 3 份独立 inode（实测 libicudata 33MB × 3，见 LINKS.txt 之后的删除步骤）。
-# 别名清单（LINKS.txt）：**合并** devhome 带来的与历史手写的，再统一成**制表符**分隔。
-#   · 为什么必须合并：devhome 的 runtime/lib/LINKS.txt 现在是设备端同步过来的并集（含 W3 新增的
-#     lib 别名）；这里以前是 `cat >` 直接覆盖，会把新增别名悄悄丢掉；
-#   · 为什么要规范化：App 的 applyLinks() 只按 **Tab** 切分（line.split("\\t+")），
-#     而 Termux 包解出来的清单是空格分隔 —— 不转换就等于"没有别名"（实测格式不一致）。
-_links_tmp="$(mktemp)"
-[ -f "$H/runtime/lib/LINKS.txt" ] && cat "$H/runtime/lib/LINKS.txt" >> "$_links_tmp"
-cat >> "$_links_tmp" <<'EOF'
-libcrypto.so	libcrypto.so.3
-libicudata.so	libicudata.so.78.3
-libicudata.so.78	libicudata.so.78.3
-libicui18n.so	libicui18n.so.78.3
-libicui18n.so.78	libicui18n.so.78.3
-libicuio.so	libicuio.so.78.3
-libicuio.so.78	libicuio.so.78.3
-libicutest.so	libicutest.so.78.3
-libicutest.so.78	libicutest.so.78.3
-libicutu.so	libicutu.so.78.3
-libicutu.so.78	libicutu.so.78.3
-libicuuc.so	libicuuc.so.78.3
-libicuuc.so.78	libicuuc.so.78.3
-libsqlite3.so	libsqlite3.so.3.53.4
-libsqlite3.so.0	libsqlite3.so.3.53.4
-libssl.so	libssl.so.3
-libz.so	libz.so.1.3.2
-libz.so.1	libz.so.1.3.2
-EOF
-awk -F'[ \t]+' 'BEGIN{OFS="\t"} /^[ \t]*#/ {next} NF<2 {next} {print $1,$2}' "$_links_tmp" \
-  | sort -u > "$P/staging/runtime/lib/LINKS.txt"
-rm -f "$_links_tmp"
-echo "  runtime/lib/LINKS.txt: $(wc -l < "$P/staging/runtime/lib/LINKS.txt" | tr -d ' ') 条别名（Tab 分隔）"
+links = {}
+for line in Path(sys.argv[1]).read_text().splitlines():
+    fields = line.split()
+    if not fields or fields[0].startswith("#"):
+        continue
+    alias, target = fields
+    if alias in links and links[alias] != target:
+        raise ValueError(f"conflicting targets for {alias}")
+    links[alias] = target
+for alias in sorted(links):
+    target, seen = links[alias], {alias}
+    while target in links:
+        if target in seen:
+            raise ValueError(f"circular alias {alias}")
+        seen.add(target)
+        target = links[target]
+    print(alias, target, sep="\t")
+PYLINKS
+}
+normalize_links "$P/staging/runtime/lib/LINKS.txt" > "$P/staging/runtime/lib/LINKS.tmp"
+mv "$P/staging/runtime/lib/LINKS.tmp" "$P/staging/runtime/lib/LINKS.txt"
 
 # bin 的别名同理：W3 的 coreutils 是**一个多调用二进制 + 100 个别名**，包内只留二进制，
 # 别名由设备端 applyLinks 重建（与 soname 别名同构，不占 APK 字节）。
 if [ -f "$H/runtime/bin/LINKS.txt" ]; then
-  awk -F'[ \t]+' 'BEGIN{OFS="\t"} /^[ \t]*#/ {next} NF<2 {next} {print $1,$2}' "$H/runtime/bin/LINKS.txt" \
-    | sort -u > "$P/staging/runtime/bin/LINKS.txt"
+  normalize_links "$H/runtime/bin/LINKS.txt" > "$P/staging/runtime/bin/LINKS.txt"
   echo "  runtime/bin/LINKS.txt: $(wc -l < "$P/staging/runtime/bin/LINKS.txt" | tr -d ' ') 条别名（Tab 分隔；设备端重建）"
 fi
 
@@ -436,7 +382,7 @@ if [ -n "$DSH_X64_BARE_LIBS" ]; then
     for _lf in "$P/staging/runtime/lib/LINKS.txt" "$P/staging/runtime/bin/LINKS.txt"; do
       [ -f "$_lf" ] || continue
       _ldir="$(dirname "$_lf")"
-      _before=$(grep -cv '^[[:space:]]*$' "$_lf" 2>/dev/null || echo 0)
+      _before=$(awk 'NF {n++} END {print n+0}' "$_lf")
       : > "$_lf.new"
       while IFS= read -r _ln; do
         _ln="${_ln%$'\r'}"
@@ -447,7 +393,7 @@ if [ -n "$DSH_X64_BARE_LIBS" ]; then
         [ -e "$_ldir/$_tg" ] && printf '%s\t%s\n' "$_lk" "$_tg" >> "$_lf.new"
       done < "$_lf"
       mv -f "$_lf.new" "$_lf"
-      _after=$(grep -cv '^[[:space:]]*$' "$_lf" 2>/dev/null || echo 0)
+      _after=$(awk 'NF {n++} END {print n+0}' "$_lf")
       echo "  [模拟器] $(basename "$(dirname "$_lf")")/LINKS.txt 剪枝：$_before → $_after 条"
     done
     if [ -z "$_X64_KEEP_BIN_ALIASES" ] && [ -f "$P/staging/runtime/bin/LINKS.txt" ]; then
@@ -495,86 +441,12 @@ if [ -f "$P/../tools/dedup-payload.py" ] && [ -n "${PY_BIN:-}" ]; then
 fi
 
 # ============================================================================
-# 补丁层：dsh-patches/overlay 覆盖到 staging（**构建期必做**）
-#
-# 官方 npm 包是「干净」的（15 条 Android 补丁签名里只有 1 条天然命中），所以内核树必须叠加
-# 这一层；上游的 `dsh-patches/apply.sh` 只在**设备端**重贴，构建期不应用的话会静默失效。
-# 覆盖前先做 **stale 检测**：overlay 里每个文件都必须能在 staging 里找到 —— 找不到说明
-# overlay 是与当前内核版本不匹配的旧快照（"看着打了、其实没生效"），直接构建失败。
-# ============================================================================
+# 校验每个上游文件与补丁结果，再安装 Android 专用文件。
 OVERLAY_LIB="$P/../dsh-patches/overlay/lib"
-[ -d "$OVERLAY_LIB" ] || { echo "!! 缺补丁层：$OVERLAY_LIB"; exit 1; }
-OVL_LIST="$(mktemp)"
-( cd "$OVERLAY_LIB" && find . -type f ) > "$OVL_LIST"
-OVL_N=$(wc -l < "$OVL_LIST" | tr -d ' ')
-# 「新增」白名单：这些路径在干净内核树里本来就没有（plugins/ 里的上游插件、node-pty、给既有包新增的文件），
-# 找不到不算 stale。语义与维护说明见该文件头部注释。
-OVL_ADD_FILE="$P/../dsh-patches/overlay-additions.txt"
-OVL_ADD=""
-if [ -f "$OVL_ADD_FILE" ]; then
-  OVL_ADD="$(grep -v '^[[:space:]]*#' "$OVL_ADD_FILE" | grep -v '^[[:space:]]*$' || true)"
-fi
-STALE=0
-ADDED=0
-while IFS= read -r rel; do
-  rel="${rel#./}"
-  # 先看是不是"我们新增"的路径（前缀匹配）
-  _is_add=0
-  if [ -n "$OVL_ADD" ]; then
-    while IFS= read -r _pat; do
-      [ -n "$_pat" ] || continue
-      case "$rel" in "$_pat"*) _is_add=1; break ;; esac
-    done <<EOF
-$OVL_ADD
-EOF
-  fi
-  if [ ! -f "$P/staging/dshroot/lib/$rel" ]; then
-    if [ "$_is_add" = 1 ]; then
-      ADDED=$((ADDED + 1))
-    else
-      STALE=$((STALE + 1))
-      [ "$STALE" -le 5 ] && echo "  !! overlay 文件在 staging 里不存在：$rel"
-    fi
-  fi
-done < "$OVL_LIST"
-rm -f "$OVL_LIST"
-[ "$STALE" -eq 0 ] || { echo "!! overlay 有 $STALE 个文件不在当前内核树里（overlay 与内核版本不匹配）"; exit 1; }
-( cd "$OVERLAY_LIB" && tar cf - . ) | ( cd "$P/staging/dshroot/lib" && tar xf - )
-echo "  补丁层: overlay 已覆盖（$OVL_N 个文件：stale=0，其中新增 $ADDED 个）"
+CHANGES="$P/../dsh-patches/changes"
+DEPS_DIR="$P/staging/dshroot/lib/node_modules"
+node "$P/../dsh-patches/apply.mjs" "$P/staging/dshroot/lib"
 
-# ============================================================================
-# 依赖布局探测（内核升级会变）
-#   · 0.2.0-rc.2：依赖嵌套在 @deepseek-ai/dsh/node_modules/ 下
-#   · 0.2.1-rc.2 起：npm 默认扁平安装（hoisted）→ @deepseek-ai/* 与 dsh 同级
-# 下面所有"找某个包"的地方都走 $DEPS_DIR，避免写死某一种布局。
-# ============================================================================
-KROOT_DIR="$P/staging/dshroot/lib/node_modules/@deepseek-ai/dsh"
-if [ -d "$KROOT_DIR/node_modules/@deepseek-ai" ]; then
-  DEPS_DIR="$KROOT_DIR/node_modules"
-  DEPS_LAYOUT="nested"
-else
-  DEPS_DIR="$P/staging/dshroot/lib/node_modules"
-  DEPS_LAYOUT="hoisted"
-fi
-echo "  依赖布局: $DEPS_LAYOUT（$DEPS_DIR）"
-
-# node-pty：npm 装的那份**没有 Android 预编译**（我们是 Termux 构建的 AArch64 N-API 产物）。
-# 复制到 $DEPS_DIR/node-pty —— 也就是 dsh-subprocess-local 实际解析到的位置
-# （0.2.0 是 dsh 内嵌套，0.2.1 起是扁平同级，由上面的 DEPS_DIR 决定）。
-NPTY_SRC="$P/../dsh-patches/overlay/lib/node_modules/node-pty"
-NPTY_DST="$DEPS_DIR/node-pty"
-if [ -d "$NPTY_SRC" ]; then
-  rm -rf "$NPTY_DST"
-  mkdir -p "$(dirname "$NPTY_DST")"
-  cp -r "$NPTY_SRC" "$NPTY_DST"
-  _pty="$NPTY_DST/prebuilds/android-arm64/pty.node"
-  [ -f "$_pty" ] || { echo "!! node-pty 缺 AArch64 原生产物：$_pty"; exit 1; }
-  _m=$(od -An -tx1 -j18 -N2 "$_pty" | tr -d ' \n')
-  [ "$_m" = "b700" ] || { echo "!! node-pty 的 pty.node 不是 AArch64（ELF machine=$_m）"; exit 1; }
-  echo "  node-pty: 已覆盖到 $DEPS_LAYOUT 布局（$(stat -c%s "$_pty") B, ELF=AArch64）"
-fi
-
-# ============================================================================
 # 前端补丁（mobile-patch）：对 **staging** 的 dsh-web-frontend/dist 注入
 #   · 以前这步打在 devhome（上游 payload 的树）上 —— 构建因此"有状态"，而且 asset 模式下
 #     devhome 里根本没有 dshroot，直接失败；现在只对真正进包的 staging 打补丁；
@@ -592,46 +464,19 @@ else
 fi
 
 # ============================================================================
-# v1.24：把 `plugins/` 下的插件同步进 staging（插件补丁的唯一生效路径）。
-#
-# ⚠ 归属说明（本版 更正）：`plugins/dsh-tool-*` 是**上游源码的副本**，不是本项目自研 ——
-#   它们是随 `3819e7d「v1.19.0：同步源码」` 进来的（那条提交信息里就列了
-#   "浏览器工具插件：plugins/dsh-tool-browser/" 与"四个插件 accessibility/android/shizuku/vscreen"）。
-#   之所以在本仓库里"多出来"，是因为本仓库 pin 的 payload 是上游 v1.17.3，而 plugins/ 跟着
-#   v1.19.0 的源码走 —— 构建用 plugins/ 覆盖内核树，等于把上游较新的插件代码贴到旧 payload /
-#   官方 npm 内核之上。因此：**plugins/ 是这些插件在本仓库的事实标准**，上游再变要重新同步。
-#
-# 为什么必须有这一步：staging 的内核树来自上游 Release APK 的 payload 或官方 npm 包（只读输入），
-# 而 `dsh-patches/overlay` 是「替换已有文件」的快照层 —— 上游的 `dsh-patches/apply.sh`
-# 只在**设备端**重贴它，本仓库的构建流程原本并不应用 overlay。于是"改了插件却不生效"
-# 会**静默**发生（构建成功、装机后还是旧行为）。
-#
-# 这里只同步 `plugins/dsh-tool-*` 的 lib/：
-#   · 覆盖两个解析位置（hoisted 与 dsh 内嵌套），与 app 侧 apply.sh 的处理保持一致；
-#   · **不碰内核文件** —— 避免旧快照把内核降级（见 tools/overlay-recapture.py 的说明）；
-#   · 真源是 `plugins/`，同一份内容也在 `dsh-patches/overlay/`（供设备端重贴补丁用），
-#     两边必须一致：`tools/overlay-drift.sh` 与本段的自检都会盯着。
-# ============================================================================
-PLUGIN_SYNCED=0
-for _pd in "$P"/../plugins/dsh-tool-*; do
-  [ -d "$_pd" ] || continue
-  _pn=$(basename "$_pd")
-  _dst="$DEPS_DIR/@deepseek-ai/$_pn"
-  # 官方 npm 包里没有这些插件 → 直接创建；只写当前布局这一处（另一处不会再被解析到）
-  mkdir -p "$_dst"
-  rm -rf "$_dst/lib"
-  cp -r "$_pd/lib" "$_dst/lib"
-  [ -f "$_pd/package.json" ] && cp -f "$_pd/package.json" "$_dst/package.json"
-  PLUGIN_SYNCED=$((PLUGIN_SYNCED + 1))
+# 校验本次装配的代码，不能读取上次构建遗留的 staging。
+esm_files=()
+while IFS= read -r -d '' patch; do
+  rel="${patch#"$CHANGES/"}"
+  esm_files+=("$DEPS_DIR/${rel%.patch}")
+done < <(find "$CHANGES" -type f -name '*.js.patch' -print0)
+while IFS= read -r -d '' file; do
+  esm_files+=("$P/staging/dshroot/lib/${file#"$OVERLAY_LIB/"}")
+done < <(find "$OVERLAY_LIB" -type f -name '*.js' -print0)
+for plugin in "$P"/../plugins/dsh-tool-*; do
+  esm_files+=("$DEPS_DIR/@deepseek-ai/${plugin##*/}/lib/index.js")
 done
-echo "  插件同步: $PLUGIN_SYNCED 个（plugins/dsh-tool-* → staging 的 $DEPS_LAYOUT 布局）"
-# 自检：本轮的 v1.24 气泡补丁必须真的落到 staging（否则控制台「悬浮窗消息」的
-# 工具名/结束态会退化成"按中文文案猜"，用户改了文案就失效）
-_bubble_marker="v1.24 bubble: 结构化 state/tool"
-if ! grep -rqF -- "$_bubble_marker" "$DEPS_DIR/@deepseek-ai/dsh-tool-android/lib/index.js" 2>/dev/null; then
-  echo "!! staging 里的 dsh-tool-android 缺少气泡补丁（$_bubble_marker）—— 检查 plugins/ 与本段同步逻辑"
-  exit 1
-fi
+node --experimental-vm-modules "$P/../tools/esm-syntax-check.mjs" "${esm_files[@]}"
 
 # v1.21：内置默认插件 ds-harness-remote（维护者要求 Android 默认就装好它）——
 # 等价于 `dsh plugin --profile web add github:blue-soda/ds-harness-remote`，但走**构建期内置**：
@@ -643,7 +488,7 @@ fi
 #   · 插件自带构建产物（dist/index.js + dist/client.github.js），设备端无需再构建；
 #   · 依赖自带齐全（qrcode/werift/ws/zod + 传递依赖）—— zod/ws/schemastery 其实 DSH 也有，
 #     但版本要对得上才敢共用，这里自带给全（源文件 ~22MB，压缩进 APK 实测 +11MB）。
-# 说明：vendor/ 与 dsh-patches/overlay（快照式补丁）是两套东西 —— 前者是"新增一个包"，后者是"替换已有文件"。
+# vendor/ 是独立的 profile 插件，与修改内核依赖的 dsh-patches 分开维护。
 VENDOR_PLUGIN="$P/../vendor/ds-harness-remote"
 if [ -d "$VENDOR_PLUGIN" ]; then
   DEST="$P/staging/dshhome/profiles/web/node_modules/ds-harness-remote"
@@ -670,7 +515,7 @@ echo "$DSHROOT_REV" > "$P/assets/dshroot_revision.txt"
 # 本版：W3/W5 往 runtime/{bin,lib,share} 加了大批文件（GNU 工具集 + apksig dex）—— 布局变了，
 #   必须 bump（实测：不 bump 时设备走 fast 同步，新文件根本没进去，`runtime/bin/apksigner`
 #   在设备上不存在，而 APK 里明明有）。
-DSHROOT_LAYOUT="hoisted-2"
+DSHROOT_LAYOUT="hoisted-3"
 echo "$DSHROOT_LAYOUT" > "$P/assets/dshroot_layout.txt"
 
 # 内核版本标记（v1.5.2 慢启动修复）：REVISION 是构建时间戳，每次构建都变；
@@ -1054,6 +899,16 @@ public final class BuildVariant {
     public static final int NOTIFY_PORT = $V_NOTIFY_PORT;
     public static final int VS_BRIDGE_PORT = $V_VS_BRIDGE_PORT;
     public static final int VS_CORE_PORT = $V_VS_CORE_PORT;
+    // 同内核快速升级也必须覆盖补丁和所有随包插件。直接从参与打包的目录生成。
+    static final String[] PATCH_PREFIXES = {
+$({ for dir in "$CHANGES"/@deepseek-ai/* "$OVERLAY_LIB"/node_modules/@deepseek-ai/* "$P"/../plugins/dsh-tool-*; do
+    [ -d "$dir" ] && printf '        "dshroot/lib/node_modules/@deepseek-ai/%s/",\n' "${dir##*/}"
+  done
+  for dir in "$CHANGES"/* "$OVERLAY_LIB"/node_modules/*; do
+    case "${dir##*/}" in @*) continue ;; esac
+    printf '        "dshroot/lib/node_modules/%s/",\n' "${dir##*/}"
+  done; } | LC_ALL=C sort -u)
+    };
     private BuildVariant() {}
 }
 EOF
@@ -1175,47 +1030,12 @@ else
 fi
 
 # profile 脚手架（dshhome）：来源 = arm64 运行时资产里的 `.dsh/`（tools/fetch-runtime.sh 解到 $H）
-cp "$H/.dsh/cordis.patch.yml" "$P/staging/dshhome/"
+cp "$P/../config/cordis.patch.yml" "$P/staging/dshhome/"
 cp "$H/.dsh/profiles/web/cordis.patch.yml" "$P/staging/dshhome/profiles/web/"
 cp "$H/.dsh/profiles/web/cordis.yml" "$P/staging/dshhome/profiles/web/"
 cp "$H/.dsh/profiles/web/package.json" "$P/staging/dshhome/profiles/web/"
 cp "$H/.dsh/profiles/web/pnpm-workspace.yaml" "$P/staging/dshhome/profiles/web/"
 cp "$H/.dsh/settings.yaml" "$P/staging/dshhome/" 2>/dev/null   || cp "$H/.dsh/settings.yaml.imported" "$P/staging/dshhome/settings.yaml"   || { echo "!! 找不到 .dsh/settings.yaml（也没有 settings.yaml.imported），中止"; exit 1; }
-
-# v1.24：内核 dsh 的 dependencies 必须列出**每一个**随包的 dsh-tool-* 插件。
-# 少一行，DSH 加载器就会报
-#   `tool-x (@deepseek-ai/dsh-tool-x): failed to import` → 该插件的工具一个都注册不上。
-# 真机自测踩到的正是这个：dsh-tool-browser 文件在树里、cordis.patch.yml 里也点名了，
-# 但内核 package.json 的 dependencies 没列它 → 10 个 browser_* 工具从未出现在工具列表里。
-# 这份清单历史上是**手工维护**的（没有任何脚本写入），所以在这里按 plugins/ 目录自动对齐。
-# 注：只用 grep/sed 实现 —— 本脚本是 set -e，且宿主机不保证有 python/node。
-_PKG="$P/staging/dshroot/lib/node_modules/@deepseek-ai/dsh/package.json"
-if [ -f "$_PKG" ] && [ -d "$P/../plugins" ]; then
-  _missing=""
-  for _d in "$P"/../plugins/dsh-tool-*; do
-    [ -d "$_d" ] || continue
-    _n=$(basename "$_d")
-    grep -q "\"@deepseek-ai/$_n\"" "$_PKG" || _missing="$_missing $_n"
-  done
-  if [ -n "$_missing" ]; then
-    # 锚定 "dependencies": { 这一行（**不要**锚 dsh-tool-* 字样：内核 package.json 在别的区块里也有同名引用，
-    # 插到那里会破坏 JSON —— 上面那版 sed 就是这么坏的）。缩进 = dependencies 行缩进 + 2 空格。
-    _dep_ind=$(grep -m1 -E '^[[:space:]]*"dependencies"[[:space:]]*:' "$_PKG" | sed -E 's/^([[:space:]]*).*/\1/')
-    _ind="$_dep_ind  "
-    _ins=""
-    for _n in $_missing; do
-      _ins="$_ins$_ind\"@deepseek-ai/$_n\": \"0.1.0\",
-"
-    done
-    awk -v ins="$_ins" '
-      { print }
-      !d && /^[[:space:]]*"dependencies"[[:space:]]*:[[:space:]]*\{/ { printf "%s", ins; d = 1 }
-    ' "$_PKG" > "$_PKG.tmp" && mv "$_PKG.tmp" "$_PKG"
-    echo "  内核依赖清单补入:$_missing"
-  else
-    echo "  内核依赖清单已含全部随包插件"
-  fi
-fi
 
 # 安全检查：payload 里绝不能出现 API Key 或凭证文件
 if grep -rqE "sk-[A-Za-z0-9]{20,}" "$P/staging" 2>/dev/null; then
@@ -1223,6 +1043,16 @@ if grep -rqE "sk-[A-Za-z0-9]{20,}" "$P/staging" 2>/dev/null; then
 fi
 if [ -e "$P/staging/dshhome/.credentials.yaml" ]; then
   echo "!! 检测到 .credentials.yaml，中止"; exit 1
+fi
+
+# ndk_translation resolves argv[0] relative to cwd, even when Bash found the
+# binary via PATH. A native Android shell passes the absolute path to exec.
+if [ -n "$DSH_X64_BARE_LIBS" ]; then
+  mkdir -p "$P/staging/bin/emu"
+  for tool in bin/bash bin/git runtime/bin/node runtime/bin/rg runtime/bin/curl; do
+    [ -f "$P/staging/$tool" ] || { echo "!! 模拟器命令缺失 $tool"; exit 1; }
+    printf '#!/system/bin/sh\nexec "${0%%/*}/../../%s" "$@"\n' "$tool" > "$P/staging/bin/emu/${tool##*/}"
+  done
 fi
 
 echo "--- payload 各部分大小 ---"
@@ -1239,6 +1069,7 @@ if [ -f "$_NODE_BIN" ]; then
     echo "  node child_process 默认 shell 已指向 /system/bin/sh ✓"
   else
     echo "  !! node 的 Termux shell 未替换（child_process 仍会 ENOENT）—— 复核 node 版本"
+    exit 1
   fi
 fi
 
@@ -1370,9 +1201,9 @@ _sum_bytes() {
 
 _PAYLOAD_FILES=$(find "$P/staging" -type f | wc -l | tr -d ' ')
 _PAYLOAD_BYTES=$(_sum_bytes "$P/staging")
-_LINKS_N=$(grep -cv '^[[:space:]]*$' "$P/staging/runtime/lib/LINKS.txt" 2>/dev/null || echo 0)
+_LINKS_N=$(awk 'NF {n++} END {print n+0}' "$P/staging/runtime/lib/LINKS.txt")
 # 本版（W3）：bin 的别名同样由设备端重建，也要计入期望值（coreutils 的 100 个多调用别名 + awk 等）
-_LINKS_BIN_N=$(grep -cv '^[[:space:]]*$' "$P/staging/runtime/bin/LINKS.txt" 2>/dev/null || echo 0)
+_LINKS_BIN_N=$(awk 'NF {n++} END {print n+0}' "$P/staging/runtime/bin/LINKS.txt")
 _LINKS_N=$((_LINKS_N + _LINKS_BIN_N))
 # 每个目录算一行：files / bytes
 _subtree_line() {  # $1=相对路径

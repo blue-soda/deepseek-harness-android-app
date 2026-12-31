@@ -1,22 +1,3 @@
-# overlay 里属于「新增」而不是「替换已有文件」的路径（前缀匹配，一行一条，# 注释）。
-#
-# 语义：这些文件在**干净的官方内核树**里本来就不存在，所以"在树里找不到"是正常的，不算 stale。
-# 其余 overlay 文件必须能在内核树里找到 —— 找不到说明 overlay 是与旧内核配套的快照
-# （"看着打了、其实没生效"），构建会直接失败。
-#
-# 构建期：android-app/build.sh 的「补丁层」段读这个文件做 stale 检测。
-# 维护期：tools/overlay-recapture.py 的 ADD_PATHS 应与此保持一致（避免重采时把这些当残骸丢掉）。
-
-# 本仓库补进 payload 的原生 PTY 模块（官方只声明依赖、不带 Android 原生产物）
+# 相对 overlay/lib。以 / 结尾表示整包，其余路径精确匹配。
 node_modules/node-pty/
-
-# plugins/ 下的 DSH 工具插件（官方 npm 包里没有这些包名）
-# ⚠ 归属：源码是**上游同步**来的副本，不是本项目自研 —— 随 3819e7d「v1.19.0：同步源码」
-#   进来（dsh-tool-browser 是那次新增的第 5 个），见 android-app/build.sh 的「插件同步」段说明。
-node_modules/@deepseek-ai/dsh-tool-
-
-# 给既有包新增的文件（不是替换）：sharp 替身
 node_modules/@deepseek-ai/dsh-attachment-local/lib/sharp-shim.js
-# 内核 0.2.1-rc.2 起依赖改为 npm 扁平安装（hoisted）：
-# 上面这些「新增」路径随之从 node_modules/@deepseek-ai/dsh/node_modules/… 提到 node_modules/…。
-# 若以后升级内核又换回嵌套布局，这里要跟着改（构建的 stale 检测会直接报出来）。

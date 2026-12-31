@@ -17,7 +17,7 @@ import sys
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROF = os.path.join(HERE, "..", "boot-prof")
+PROF = os.path.join(HERE, "..", "..", ".cache", "boot-prof")
 
 PKG_RE = re.compile(r"node_modules/(?:@[^/]+/)?([^/]+)/")
 # 取**最后一段** node_modules 下的包名：路径形如

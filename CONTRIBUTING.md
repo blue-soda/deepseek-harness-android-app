@@ -4,7 +4,7 @@
 
 ## 项目一句话
 
-把 DeepSeek Harness（DSH 内核）打包成可直接安装的 Android APK，通过 Shizuku 免 Root 让 AI 真正操作手机。
+把 DeepSeek Harness（DSH 内核）打包成可直接安装的 Android APK，在用户授权无障碍、Shizuku 或 root 后让 AI 操作手机。
 
 ## 报告问题（Issue）
 
@@ -17,9 +17,9 @@
 - **Shizuku 状态**：服务是否运行、是否已授权
 - **复现步骤** + 期望行为 + 实际行为
 - **日志**：
-  - 崩溃日志：`/sdcard/DeepSeekHarness/crash.log`
+  - 崩溃日志：`/sdcard/DeepSeekHarnessCommunity/crash.log`
   - 引擎日志：App 内部 `files/dsh-web.log`（需 adb 或 Root 查看）
-  - 启动失败排查见 [docs/legacy/dev-guide-2026-09.md](docs/legacy/dev-guide-2026-09.md) 第七节注意事项
+  - 启动失败排查见 [排障指南](docs/TROUBLESHOOTING.md)。分享前请移除凭证和私人路径。
 
 ### 功能建议
 
@@ -27,7 +27,7 @@
 
 ## 提交代码（Pull Request）
 
-1. **Fork** 本仓库，在 `main` 基础上开一个功能分支（如 `fix/sidebar-overlay`、`feat/xxx`）
+1. **Fork** 本仓库，在 `master` 基础上开一个功能分支（如 `fix/sidebar-overlay`、`feat/xxx`）
 2. 完成改动后提交，**PR 描述使用 [PR 模板](.github/pull_request_template.md)**
 3. 若改动 UI，附截图；若改动构建脚本，附构建/自测结果
 4. 等待维护者 review；涉及行为变更的建议先在 Discussion 讨论
@@ -38,17 +38,14 @@
 |---|---|
 | `android-app/` | APK 构建工程（MainActivity 原生壳、build.sh） |
 | `mobile-patch/` | 移动端适配（mobile.css / mobile.js / inject.sh） |
-| `plugins/` | 手机端 DSH 插件（shizuku / android） |
-| `dsh-patches/` | DSH 源码补丁 + overlay（升级 DSH 后需重新应用） |
+| `plugins/` | 手机端 DSH 插件（android / accessibility / browser / shizuku / vscreen） |
+| `dsh-patches/` | DSH 源码补丁（`changes/` + `upstream.json`）与 overlay（升级 DSH 后需重迁） |
 | `config/` | DSH 组合配置 cordis.patch.yml |
 | `docs/` | 文档区（结构 / 构建 / 测试 / 运维 / 发版 / 排障，入口 `docs/README.md`） |
 
 ## 开发与构建
 
-- 完整开发环境（runtime / dshroot / build 工具链）**不在本仓库**，需自行准备：node 运行时、DSH 内核（`@deepseek-ai/dsh` 0.1.0-rc.6）、aapt/javac/d8/zipalign/apksigner
-- 打包：`cd android-app && sh build.sh`（需 `DSH_DEV_HOME`、`ANDROID_JAR`、`KEYSTORE_PASS` 等环境变量，详见 [android-app/README.md](android-app/README.md) 与 [docs/legacy/dev-guide-2026-09.md](docs/legacy/dev-guide-2026-09.md)）
-- **安装包自测**：从 APK 抽出 payload 实测引擎 HTTP 200（防 ERR_CONNECTION_REFUSED），方法见 [docs/legacy/dev-guide-2026-09.md](docs/legacy/dev-guide-2026-09.md) 第四节
-- 构建产物（APK、payload.zip、android.jar）与签名密钥不入仓库，见 [.gitignore](.gitignore)
+按[构建指南](docs/BUILD.md)准备工具，执行 `bash tools/build-apk.sh` 和 `node tools/test-kernel.mjs`。前端与引擎改动应按[测试方法](docs/TESTING.md)验证启动、工作区、终端和升级。说明本次未覆盖的场景。
 
 ## 硬性要求
 

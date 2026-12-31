@@ -1,0 +1,16 @@
+--- a/node_modules/@deepseek-ai/libreoffice-kit/lib/index.js
++++ b/node_modules/@deepseek-ai/libreoffice-kit/lib/index.js
+@@ -11,7 +11,12 @@
+ import { createHash, randomUUID } from "node:crypto";
+ import { createInterface } from "node:readline";
+ import { zlibSync } from "fflate";
+-import "fontkit";
++// [dsh-android-patch v1.21 启动性能] 原先是副作用式静态导入 `import "fontkit";`
++// —— fontkit 会拖进 brotli（804 KB），于是每次引擎启动都要白付 ~1.4 s 的解析/链接/求值
++// （模拟器实测），而真正用到 fontkit 的是 font-snapshot-worker.js（Worker 内自带
++// `import { create } from "fontkit"`）。这里保留"早期报错"语义但去掉编译开销：
++// createRequire(...).resolve() 只做路径解析，不加载、不编译模块。
++createRequire(import.meta.url).resolve("fontkit");
+ import { fileURLToPath } from "node:url";
+ //#region lib/types/errors.js
+ /** Stable render failure categories shared across the Node worker and native helper transports. */

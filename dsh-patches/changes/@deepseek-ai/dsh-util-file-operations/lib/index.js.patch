@@ -1,0 +1,19 @@
+--- a/node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js
+@@ -286,7 +286,15 @@
+ 			if (options.createIfAbsent === true) try {
+ 				await (hooks.linkFile ?? fs.link)(tempPath, path);
+ 			} catch (error) {
+-				await guardedCreateFailure(error, path, display);
++				// Android FUSE may disallow link(). Exclusive copy keeps a racing creator's file intact.
++				if (platform !== "android" || !["EPERM", "EACCES", "ENOSYS", "EXDEV", "ENOTSUP", "EOPNOTSUPP", "EMLINK"].includes(codeOf(error))) {
++					await guardedCreateFailure(error, path, display);
++				}
++				try {
++					await fs.copyFile(tempPath, path, fs.constants.COPYFILE_EXCL);
++				} catch (copyError) {
++					await guardedCreateFailure(copyError, path, display);
++				}
+ 			}
+ 			else if (platform === "win32" && existingDestination && hooks.replaceFile !== void 0) try {
+ 				await hooks.replaceFile(path, tempPath);

@@ -1,0 +1,61 @@
+{
+  "version": "0.4.0-rc.2",
+  "files": {
+    "node_modules/@deepseek-ai/dsh-app-boot/lib/index.js": {
+      "upstream": "301398a745bafd73cae5137f0b580c6dfe484f281da67ebc3845a1c89ebc589e",
+      "android": "e207735833ed579169fba028c0851b0f8b6c8fb3d60e2456ad02909d8619c948"
+    },
+    "node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js": {
+      "upstream": "4c5391173deb95d8af1137711374b4a2fa8db6d151cc7cc88d07deba39ec85b6",
+      "android": "ef69c24055b01accdd60cbc8cc76a11049ac1aa9b84b6ebc8608741338ec85a4"
+    },
+    "node_modules/@deepseek-ai/dsh-bash-local/lib/index.js": {
+      "upstream": "b8061d1142d05c5ce94428a315be384c36e2cf7042fd310ef79b98d34d75867d",
+      "android": "9eb4dbe93e3e8dd552cc83cb19f1f2f7e4b980da139617fa937ee16e0d714998"
+    },
+    "node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js": {
+      "upstream": "47d3f76b089877302b677603478948016acdbe8e3c980537a2b3430e974ae706",
+      "android": "8f12bddc759a464f6f4a748f0d10ab387608053285d499e0693041bd94a0e063"
+    },
+    "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js": {
+      "upstream": "8a7d835d1f21f8a2aa0b3c450a845cd141e2c1c5a3d3867bdca98246af1e43f6",
+      "android": "304edc06928ace11eb31b0109c91f3dca5d4fd46c089291713f36ea53413006d"
+    },
+    "node_modules/@deepseek-ai/dsh-storage-json/lib/index.js": {
+      "upstream": "49ce49d599866b2fa77452414c9cb95dff38926bc4f6072fafb12a16f5a00f50",
+      "android": "ace057dd15f8779345df4afe7e0dab0bd2d3fcf60ec60ce95c0d14a0441a44a8"
+    },
+    "node_modules/@deepseek-ai/dsh-subprocess-local/lib/runner-launch-2f_K_dxk.js": {
+      "upstream": "eb9c3d153c60f17299ed253e1e8d40f2c5f532662a39e04e798931c9c32716c2",
+      "android": "e50cf37d84aa7ed2925ef79907c1006452589fdc64d794f8f126b07fbf2108ce"
+    },
+    "node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js": {
+      "upstream": "fd473e46806db2197f1f13429696b0b5ff6c0b2ddc7289c1f353602cab857fa3",
+      "android": "ed4b7297f56eb7176c71821a7c5446dd0be94bcb11565827a64498ded29b3af6"
+    },
+    "node_modules/@deepseek-ai/dsh-tool-web/lib/index.js": {
+      "upstream": "716cb86db2cd289a44aa2e2a56f4588b1fb35a134ce57ef0d94d23a326015618",
+      "android": "499abbacc7649a858b9f1294a246d08a0af53c1f37ed5ca8746791ffa9037b36"
+    },
+    "node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js": {
+      "upstream": "2d301ae7b20bb3c369d4c6569b7f1bc4ac215afb62d82128805044a2fd3bc674",
+      "android": "4184cb8b77d0b87cecfd81cc635c2d062c380b517c50b6d76761a8e7438bf7dd"
+    },
+    "node_modules/@deepseek-ai/dsh-util-ripgrep/lib/index.js": {
+      "upstream": "58f06ddafed1680885a933bcdb0afa638bf08d5bd9b9689e39cfd82daf7f5822",
+      "android": "0a0c91d3b388965a34df8b46a00e5e03a0c2e229aec4ed1e46ae8537e9864242"
+    },
+    "node_modules/@deepseek-ai/libreoffice-kit/lib/index.js": {
+      "upstream": "316e76ba243b139aae70f231f020499bfa40ee616eabdcdcdbf5932b7e486bad",
+      "android": "3062f98d267dbfb9b5d7aa3c07de78a850f3f9ae7f3599996e3652816c68203b"
+    },
+    "node_modules/@deepseek-ai/node-addon-system/lib/flock.js": {
+      "upstream": "e42af00c298d56322c073bf7cc66485096028318ab645a2e69dc2aa7481ba646",
+      "android": "3f621fbd610763ab42f76985dee258ed60f62524891513e5a33e7751feefe471"
+    },
+    "node_modules/node-addon-require-builtin/lib/index.js": {
+      "upstream": "73966bb0f824b021f77b03f02e00905a532554aad3c6c5a14c2a743aeb4a34a9",
+      "android": "e9a1334b3a715daa63008eadddf54ee38847fa06e8b7a5e0e2d3ca9a9a7c5cd2"
+    }
+  }
+}

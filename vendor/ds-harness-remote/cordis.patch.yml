@@ -1,6 +1,11 @@
+# GitHub installs resolve this repository's root package. Keep this patch at
+# the root and point it at the package/plugin id so DSH Desktop can recognize
+# and load the repository directly as a bundle.
 - insert:
     - id: ds-harness-remote
       name: '@blue-soda/dsh-remote'
+      inject:
+        - webServer
       # dsh-TUI needs a scoped entry with explicit command/scene injects.
       # Keep this ordinary Desktop entry inactive when that front door exists.
       disabled: !!js >-

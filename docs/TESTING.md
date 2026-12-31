@@ -4,29 +4,28 @@
 
 ## 1. 模拟器测试（最常用）
 
+使用专用 Google APIs x86_64 测试 AVD（支持 adb root 和 libndk_translation，非 Google Play 镜像）。脚本会重挂载模拟器系统分区，并在必要时重启。ICU 数据文件采用临时内存挂载，每次冷启动都要重新补库。不要对真机执行补库步骤。
+
 ```bash
-# ① 起模拟器（AVD 名写死在脚本里；无窗口库时加 --no-libs）
-bash tools/emu-start.sh Pixel_10_Pro --no-libs
-
-# ② 装包（x86_64 包才装模拟器）
-bash tools/build-apk.sh --emulator --out .cache/out/x64.apk
-adb install -r .cache/out/x64.apk
-
-# ③ 起 Shizuku（模拟器 su 只在 adb shell 可用，App 拿不到 root）
-adb shell su 0 sh /data/local/tmp/start_shizuku.sh   # 该脚本由 tools/emu-shizuku.sh 推送
-
-# ④ 开无障碍 + 悬浮窗权限
-adb shell "su 0 settings put secure enabled_accessibility_services \
-  'com.deepseek.harness.community/com.deepseek.harness.community.AccessibilityService'"
-adb shell appops set com.deepseek.harness.community SYSTEM_ALERT_WINDOW allow
+bash tools/build-apk.sh --emulator --no-emu-libs --out .cache/test.apk
+bash tools/emu-start.sh DSH_API_35 --headless --apk .cache/test.apk
+export ANDROID_SERIAL=emulator-5554
+adb install -r .cache/test.apk
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.deepseek.harness.community/.MainActivity
+# 首次运行先走完向导，再验证已安装 APK 的哈希、内核、终端工具、登录页、WebView
+node tools/test-emulator.mjs .cache/test.apk
 ```
 
-其它常用操作：
+去掉 `--headless` 可以显示窗口。已启动的可写模拟器使用 `python3 tools/emu-arm64libs.py --apk .cache/test.apk`。走完引导后检查 WebView 是否打开默认工作区，未登录的 GET / 应返回 401 配对页。不要用 WebView 的一次性登录地址做健康探测。覆盖安装后再次检查工作区、内核版本和完整性。
+
+模拟器使用 `bin/emu/` 包装命令，保证转译器拿到绝对路径。若终端出现 Unable to get realpath 或缺库，先核对安装包和补库脚本是否来自同一次构建。测试脚本只创建临时端口转发，结束后自动撤销，不读取账号令牌。
+
+其它常用操作
 
 | 目的 | 命令 |
 |---|---|
-| 改分辨率（临时，重启失效） | `adb shell "wm size 640x1280"`；还原 `wm size reset` |
-| 永久改分辨率/内存 | 改 `~/.android/avd/<AVD>.avd/config.ini` 的 `hw.lcd.*` / `hw.ramSize` 后重启模拟器 |
+| 改分辨率（用完后手动还原） | `adb shell "wm size 640x1280"`；还原 `wm size reset` |
+| 永久改分辨率/内存 | 改 `${ANDROID_AVD_HOME:-~/.android/avd}/<AVD>.avd/config.ini` 的 `hw.lcd.*` / `hw.ramSize` 后重启模拟器 |
 | 跳过首次引导（省 9 步） | `tools/emu-skip-setup.sh`（写 `setup_done=true` 后重启 App） |
 | 关掉 App | `adb shell am force-stop com.deepseek.harness.community` |
 
@@ -45,7 +44,7 @@ adb logcat | grep -E 'node:|dsh'       # 引擎（node）侧日志
 |---|---|
 | `files/dsh-web.log`（+ `/sdcard/DeepSeekHarnessCommunity/dsh-web.log`） | 引擎 stdout/stderr，排查启动失败首选 |
 | `files/web-notes.log` | 前端 `console.error` / `fetch` 非 2xx / 未捕获异常（`mobile.js` 埋点） |
-| `files/integrity.txt` | 上次 payload 完整性结论（`OK` / `DRIFT …`） |
+| `files/payload-integrity.txt` | 上次 payload 完整性结论（`OK` / `DRIFT …`） |
 
 **页面内取证（CDP）**：WebView 开了 devtools socket，可以直接在页面里跑 JS 验证 Web API：
 
@@ -63,7 +62,7 @@ adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>
 |---|---|
 | `android_*`（10） | 应用列表/启动、通知（应回 `visible:true`）、系统设置读写、剪贴板读写还原、APK 信息 |
 | `android_accessibility_*`（15） | 截图/找文字/点击/滑动/返回桌面、`type`（原生 EditText 可写；**contenteditable 不行**，见下） |
-| `shizuku_shell`（1） | `id` 应为 uid=0 |
+| `shizuku_shell`（1） | `id` 根据服务启动方式返回 shell 或 root 身份 |
 | `android_vscreen_*`（8） | create → launch → see → tap/swipe/key → close；主屏不受影响 |
 | `browser_*`（10） | open/snapshot/find/click/read/tabs/nav（页面区 DOM 操作） |
 
@@ -79,7 +78,9 @@ adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>
 
 | 场景 | 步骤 | 通过标准 |
 |---|---|---|
-| 首次安装（解压） | 卸载 → 安装 → 启动 | 完成解压；`integrity.txt` 为 `OK`；能进主界面 |
+| 首次安装（解压） | 卸载 → 安装 → 启动 | 完成解压；`payload-integrity.txt` 为 `OK`；能进主界面 |
+| 内核升级（0.2 / 0.3 → 0.4） | 覆盖安装后启动，检查 `payload/dshhome/storages/workspace.json` | `unit.version` 为 3，工作区通过 `defaultEnvironmentId` 指向 `environments`；工作区/会话未丢失、无重复项 |
+| remote 兼容（0.4） | 覆盖安装后看 `dshhome/logs/plugins.log` 与 `files/web-notes.log` | 无 `RPC channels require a WebServer`；remote status 不再持续 405；用户安装的插件版本保持不变 |
 | 引擎就绪 | 启动后发一条消息 | 引擎忙时控制台/悬浮窗状态不应误报“未运行” |
 | 悬浮窗显隐 | 控制台关闭「本应用内显示」→ 回桌面 → 回 App | 桌面显示、回 App 隐藏（日志 `fgHide=true`） |
 | 虚拟屏 | 控制台开启 → 预览窗 → 操作 App → 关闭 | 预览窗不闪烁；关闭后状态回「未开启」 |

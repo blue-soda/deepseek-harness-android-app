@@ -7,8 +7,8 @@ set -e
 
 PATCH_DIR="$(cd "$(dirname "$0")" && pwd)"
 # 开发环境主目录（DSH 前端 dist 所在位置），可 export DSH_DEV_HOME 覆盖
-H="${DSH_DEV_HOME:-/data/data/com.coomi.android/files/home}"
-DIST="${1:-$H/dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist}"
+H="${DSH_DEV_HOME:-/data/user/0/com.deepseek.harness.community/files/payload}"
+DIST="${1:-$H/dshroot/lib/node_modules/@deepseek-ai/dsh-web-frontend/dist}"
 
 if [ ! -d "$DIST" ]; then
   echo "找不到 dist：$DIST" >&2

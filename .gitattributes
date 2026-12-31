@@ -14,3 +14,14 @@ payload-extra/**       -text
 tools/diag/**          -text
 tools/emu-start.sh     -text
 tools/emu-arm64libs.py -text
+
+# Bash/MSYS and Linux must parse host build scripts identically.
+*.sh text eol=lf
+
+# Preserve existing CRLF in legacy Java/XML without flagging CR as whitespace.
+android-app/src/**/*.java whitespace=cr-at-eol
+android-app/AndroidManifest.xml whitespace=cr-at-eol
+
+# Unified diff context lines include a leading space before indentation.
+dsh-patches/changes/**/*.patch -text whitespace=-blank-at-eol,-space-before-tab
+skills/**/*.md whitespace=cr-at-eol

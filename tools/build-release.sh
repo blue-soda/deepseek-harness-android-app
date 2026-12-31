@@ -1,34 +1,25 @@
 #!/usr/bin/env bash
-# 一次构建发布用的三个包（arm64 / arm64-original-look / x86_64）。
-# 用法：
-#   bash tools/build-release.sh                 # 默认产物名 v<版本>-*
-#   bash tools/build-release.sh myprefix        # 自定义前缀
-# 产物：.cache/out/<前缀>-arm64.apk / -orig.apk / -x64.apk
-set -u
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$REPO" || exit 1
+# 本地出包。可传自定义文件名前缀，不推送、不上传。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android-app/AndroidManifest.xml)
+: "${version:?AndroidManifest.xml 缺少 versionName}"
+prefix="${1:-DeepSeekHarness-community-$version}"
+out="$PWD/.cache/out"
+mkdir -p "$out"
 
-PREFIX="${1:-v$(sed -n 's/.*android:versionName="\([0-9.]*\)".*/\1/p' android-app/AndroidManifest.xml | head -1 | tr -d '.')}"
-OUT="$REPO/.cache/out"
-mkdir -p "$OUT"
-
-run() {   # $1=名字 $2=额外参数
-  local n="$1" extra="$2"
-  rm -rf android-app/staging 2>/dev/null || true
-  # shellcheck disable=SC2086
-  bash tools/build-apk.sh $extra --out "$OUT/$n.apk" > ".cache/$n.log" 2>&1
-  local rc=$?
-  echo "=== $n exit=$rc ==="
-  grep -E '外观: |清单 entries|产物大小|产物 SHA-256|!!' ".cache/$n.log" | head -6
-  return $rc
+build() {
+  local name="$prefix-$1" log=".cache/$prefix-$1.log"
+  shift
+  echo "构建 $name.apk"
+  if ! bash tools/build-apk.sh "$@" --out "$out/$name.apk" >"$log" 2>&1; then
+    tail -40 "$log" >&2
+    exit 1
+  fi
+  (cd "$out" && sha256sum -c "$name.apk.sha256")
 }
 
-run "$PREFIX-arm64" ""
-run "$PREFIX-orig"  "--original-look"
-run "$PREFIX-x64"   "--emulator"
-
-echo
-echo "== 结果 =="
-for f in "$OUT/$PREFIX-arm64.apk" "$OUT/$PREFIX-orig.apk" "$OUT/$PREFIX-x64.apk"; do
-  [ -f "$f" ] && echo "   $(basename "$f")  $(sha256sum "$f" | cut -d' ' -f1)"
-done
+build x86_64 --emulator --no-emu-libs
+build arm64
+build arm64-original-look --original-look
+echo "已校验 3 个 APK，输出目录 $out"

@@ -1,0 +1,14 @@
+--- a/node_modules/@deepseek-ai/node-addon-system/lib/flock.js
++++ b/node_modules/@deepseek-ai/node-addon-system/lib/flock.js
+@@ -7,6 +7,11 @@
+     if (binding)
+         return binding;
+     const { platform, arch } = process;
++    // Android has no native flock addon. Only one engine may write to this DSH_HOME.
++    if (platform === 'android') {
++        const noopBinding = { tryLock: (_fd, callback) => callback(0) };
++        return (binding = noopBinding);
++    }
+     if (platform !== 'linux' && platform !== 'darwin') {
+         throw Object.assign(new Error(`flock is not supported on ${platform}-${arch}`), {
+             code: 'ERR_FLOCK_UNSUPPORTED_PLATFORM',

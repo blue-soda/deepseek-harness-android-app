@@ -3,29 +3,27 @@
 这里放**要随 APK 一起出厂**的 DSH 插件（设备端不联网安装）。
 
 与 `dsh-patches/overlay/` 的区别：
-- `dsh-patches/overlay/` —— **替换** DSH 已有的文件（快照式补丁，靠 overlay-recapture 维护）；
+- `dsh-patches/changes/` 保存上游代码差异，`overlay/` 放 Android 新增文件；
 - `vendor/` —— **新增**一个插件包（连它的运行时依赖一起带上）。
 
-## 为什么不用运行时 `dsh plugin add`
+## 当前内置
 
-维护者要求 Android 版默认就装好 `ds-harness-remote`（等价于
-`dsh plugin --profile web add github:blue-soda/ds-harness-remote`）。实测这条运行时装的路
-在 Android 上有多处坑：
+| 插件 | 版本 | 来源 | 说明 |
+|---|---|---|---|
+| `ds-harness-remote` | **0.6.3** | `@blue-soda/dsh-remote`（本机源码构建，npm 同版本当时仍在传播） | 远程访问 Host 插件；0.6.3 起客户端为桌面 / 浏览器 PWA，Android 端作为 Host。自带 `dist/index.js`、`dist/client.js`、`dist/client.github.js`；`node_modules/` 内含 `@deepseek-ai/schemastery`、`qrcode`、`werift`、`ws`、`zod` 等运行时依赖。 |
 
-1. `git ls-remote` 在 payload 里报 `Error running …/payload/bin/git: Unable to get realpath of git`
-   （该字符串不在 git 二进制里，`git --version` / `git-remote-https` 单独跑都正常 → Android/Termux 执行层问题）；
-2. pnpm 对 `github:` 规格默认走 **ssh**（`git+ssh://git@github.com/…`），Android 上没 ssh key 必失败；
-3. 该插件是 git-hosted，安装时要跑 `prepare` 构建，pnpm 会拦下来要求先在
-   `profiles/web/pnpm-workspace.yaml` 写 `allowBuilds`。
-
-所以改成构建期内置：在能连 GitHub 的机器上装/拉好，产物直接打进 payload。
+历史更新记录（含 0.4.x–0.6.x 的踩坑与校验）见 [HISTORY.md](HISTORY.md)。
 
 ## 目录约定
 
+当前内置使用 **npm 发布版扁平布局**，不要把本地仓库的 `packages/plugin/` 布局直接拷进来：
+
 ```
-vendor/<插件名>/                 # 就是 npm 包的根（package.json 在这一层）
-  index.js  packages/  locale/ … # 插件自带的运行时文件（仓库里已含 dist 构建产物）
-  node_modules/                  # 该插件的运行时依赖（自带齐全，避免设备端解析不到）
+vendor/ds-harness-remote/       # 就是 npm 包根（package.json 在这一层）
+  package.json
+  dist/ bin/ locale/            # dist/index.js 是入口，dist/client*.js 是 Web 客户端
+  cordis.patch.yml dsh-plugin.json public.d.ts README.md LICENSE
+  node_modules/                 # 运行时依赖，自带齐全
 ```
 
 `android-app/build.sh` 会把它整棵拷到
@@ -39,127 +37,70 @@ App 侧还负责把插件名写进 `profiles/web/package.json` 的 `dsh.profile.
 （见 `MainActivity.ensureDefaultPluginRegisteredSync`，幂等、引擎启动前完成）——
 DSH 只有看到它在 bundles 里才会组合进插件树。
 
-## 当前内置
+## Android 兼容改动
 
-| 插件 | 版本 | 来源 | 说明 |
-|---|---|---|---|
-| `ds-harness-remote` | **0.5.4** | npm `@blue-soda/dsh-remote`（同源仓库 `github:blue-soda/ds-harness-remote` 的 `packages/plugin`）| 端到端加密的远程访问（桌面/网页/安卓互连）。自带 `dist/index.js` + `dist/client.github.js`；运行时依赖 `qrcode`/`werift`/`ws`/`zod` 一并内置，`@deepseek-ai/schemastery` 由内核树嵌套路径提供、不内置。 |
+内置 remote 的 `dist/index.js` 在 Web 模式注入依赖中显式等待 `webServer`。DSH 0.3.0 候选版的 connection 可能先于 WebServer 就绪，提前注册路由会导致 status 返回 405；DSH 0.4 起 `connection.rpc.handle` 更要求 WebServer 已存在，缺少这项注入会在启动时报 `connection: RPC channels require a WebServer`，同时 remote 控制接口返回 405。
 
-## 更新步骤（人工）
+用户通过插件管理页安装/升级的 `@blue-soda/dsh-remote`（例如 0.6.1）不经过 vendor，不带这项补丁。`MainActivity.patchInstalledRemotePlugin` 会在引擎启动前，对 `profiles/web/node_modules` 下的 `@blue-soda/dsh-remote`、内置 `ds-harness-remote` 以及 pnpm 存储目录做幂等的单行注入补丁（保留原文件为 `index.js.dsh-android-orig`），不改变插件版本。更新 vendor 后仍需确认内置 `dist/index.js` 已带补丁，并检查 `dshhome/logs/plugins.log` 不出现 `RPC channels require a WebServer`，remote 状态接口不再持续 405。
 
-### 方式 A：npm 渠道（发布版，最省事）
+## 为什么不用运行时 `dsh plugin add`
+
+维护者要求 Android 版默认就装好 `ds-harness-remote`（等价于
+`dsh plugin --profile web add @blue-soda/dsh-remote`）。实测这条运行时装的路
+在 Android 上有多处坑：
+
+1. `git ls-remote` 在 payload 里报 `Error running …/payload/bin/git: Unable to get realpath of git`
+   （该字符串不在 git 二进制里，`git --version` / `git-remote-https` 单独跑都正常 → Android/Termux 执行层问题）；
+2. pnpm 对 `github:` 规格默认走 **ssh**（`git+ssh://git@github.com/…`），Android 上没 ssh key 必失败；
+3. 该插件是 git-hosted，安装时要跑 `prepare` 构建，pnpm 会拦下来要求先在
+   `profiles/web/pnpm-workspace.yaml` 写 `allowBuilds`。
+
+所以改成构建期内置：在能联网的机器上装/拉好，产物直接打进 payload。
+
+## 更新步骤
+
+更新前先确认目标版本的 `package.json` 里 `files` 清单；内置只保留清单中的运行时文件，源码、测试、`*.map`、`*.d.ts` 等不进包。
+
+### 方式 A：npm 发布版（推荐）
 
 ```bash
-# 查最新版本 / 下载 tarball（本机实测 registry.npmjs.org 可达）
-curl -s https://registry.npmjs.org/@blue-soda/dsh-remote | head -c 400
+# 1) 下载并解出包
 curl -L -o /tmp/dsh-remote.tgz \
   https://registry.npmjs.org/@blue-soda/dsh-remote/-/dsh-remote-<版本>.tgz
-mkdir -p /tmp/npm && tar -xzf /tmp/dsh-remote.tgz -C /tmp/npm     # 解出 package/
+rm -rf /tmp/npm && mkdir -p /tmp/npm
+tar -xzf /tmp/dsh-remote.tgz -C /tmp/npm
+
+# 2) 整包替换，保留 node_modules（依赖清单变了再重装）
+find vendor/ds-harness-remote -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf {} +
+cp -a /tmp/npm/package/. vendor/ds-harness-remote/
+
+# 3) 重打 Android 的 webServer 注入补丁（幂等）
+sed -i 's/ctx.inject(\["settings", "connection", "typertGateway"\], activateWhenCarrierReady);/ctx.inject(["settings", "connection", "webServer", "typertGateway"], activateWhenCarrierReady);/' \
+  vendor/ds-harness-remote/dist/index.js
+grep -F 'ctx.inject(["settings", "connection", "webServer", "typertGateway"], activateWhenCarrierReady);' vendor/ds-harness-remote/dist/index.js
 ```
 
-⚠ **npm 包是"扁平发布布局"**（`package.json` 的 `main = ./dist/index.js`，目录为
-`dist/ bin/ locale/ cordis.patch.yml dsh-plugin.json …`），与本仓库现在用的
-**GitHub 仓库布局**（`packages/plugin/dist/…`，根 `index.js`）**不同**，两者不能混放。
-要用 npm 包就必须整包替换（相应地 payload 里那个目录也要换成扁平布局），否则会 `failed to import`。
+依赖清单变化时，在 `vendor/ds-harness-remote` 下执行
+`npm install --omit=dev --ignore-scripts --no-audit --no-fund`，再清理 `*.map` / `*.d.ts` / 测试目录。
 
-> 2026-10 决定：**内置改用 npm 发布版布局**（`dist/index.js`，main 指向它）。
-> 维护者确认 npm 上的 `0.4.28` 就是含最新提交（`9426dca`）的代码，比 GitHub main 上当时可见的
-> `46d689e` 更新；换布局后已在模拟器验证插件能正常加载
-> （引擎日志出现 `[dsh-remote] host identity ready …`，且无 `failed to import`）。
-> 以后更新直接照上面方式 A 拉 npm tgz、整包替换（`node_modules/` 保留即可，依赖清单没变）。
+### 方式 B：本地仓库构建（未发布版本）
 
-> 2026-10-07 更新到 **0.4.30**：发布后登记表（packument）已可见，但 registry 的 tarball 仍在
-> CDN 传播（`GET …/dsh-remote-0.4.30.tgz` 返回 404，`npm pack` 同样 E404），因此本次是从
-> **同源的本地构建**整包替换的：`C:\Workspace\ds-harness-remote`（`main@2adf491`，工作区干净）
-> 的 `packages/plugin`（version 0.4.30，`dist/` 已构建）→ 按 npm `files` 清单
-> （`dist/ bin/ locale/ cordis.patch.yml dsh-plugin.json public.d.ts README.md LICENSE package.json`）
-> 拷进 `vendor/ds-harness-remote/`，`node_modules/` 原样保留（依赖清单未变）。
-> tarball 可用后可按方式 A 再拉一次做字节级比对。
-
-> 2026-10-08 更新到 **0.4.31**：这次 npm tarball 已就绪，直接走方式 A 整包替换
-> （`node_modules/` 原样保留 —— 依赖清单与 0.4.30 完全一致）。
-> 并且做了**双向核对**：npm 发布产物 vs 同源本地仓库 `C:\Workspace\ds-harness-remote`
-> （`main@67842d3 chore(release): 0.4.31`，工作区干净）的 `packages/plugin` ——
-> **237/237 文件 SHA-256 完全一致** ✅。
-
-> 2026-10-08 更新到 **0.4.32**：npm 上 **没有** 0.4.32（`npm view @blue-soda/dsh-remote@0.4.32`
-> 报 404，registry 最新仍是 0.4.31 —— 发布还在 CDN 处理中），因此按方式 A 的同一份 `files` 清单
-> （`bin/ dist/ locale/ cordis.patch.yml dsh-plugin.json public.d.ts README.md LICENSE package.json`）
-> 从**同源本地仓库**整包替换：`C:\Workspace\ds-harness-remote`（`main@a30609d`，工作区干净；
-> 上一提交 `7cc3bea chore: … bump to 0.4.32`）的 `packages/plugin`（version 0.4.32，
-> `dist/` 已构建、`PLUGIN_VERSION = "0.4.32"`），`node_modules/` 原样保留（依赖清单逐项一致）。
-> 替换后做了字节核对：**237/237 文件 SHA-256 一致** ✅（脚本见 `.cache/verify-plugin-vendor.py`）。
-> 本版内含自动重连逻辑优化（快速重连不再把健康链路判定为故障）。
->
-> **事后补记**：发布 APK 之后 registry 传播完成（`npm view @blue-soda/dsh-remote@0.4.32` → 0.4.32），
-> 于是又拉了官方 tarball 做**双向核对**：npm 包 vs 仓库 `vendor/` 副本 —— **237/237 文件 SHA-256 一致** ✅；
-> 并回读已发布 APK 内层 payload 的插件文件（`package.json` / `dsh-plugin.json` / `dist/index.js` /
-> `dist/client.js` / `dist/client.github.js`）—— **与 npm 发布产物逐字节一致** ✅。
-> 即：本次内置的就是官方 npm 0.4.32 产物，只是早了十几分钟拿到（走的同源本地构建）。
-
-### 方式 B：GitHub 渠道（默认，含未发布提交）
+从 `ds-harness-remote` 源码仓库构建 `packages/plugin` 后，按 npm 发布版布局铺包：
 
 ```bash
-# 1) 拉新版源码（在有 GitHub 访问的机器上）
-git clone --depth 1 https://github.com/blue-soda/ds-harness-remote.git /tmp/dsr
-
-# 1b) 若本机 git 连不上 github.com（实测会 Connection reset / 连接超时），改走 tarball：
-#     先查最新提交：https://api.github.com/repos/blue-soda/ds-harness-remote/commits?per_page=5
-#     再拉整包：
-#     curl -L -o /tmp/dsr.tar.gz https://codeload.github.com/blue-soda/ds-harness-remote/tar.gz/refs/heads/main
-#     mkdir -p /tmp/dsr && tar -xzf /tmp/dsr.tar.gz -C /tmp/dsr --strip-components=1
-#     （2026-10 实测：api.github.com 与 codeload.github.com 可达，而 github.com 的 git 端口被挡）
-
-# 2) 铺包本体（只保留运行时需要的）
-cd /tmp/dsr && cp -r index.js packages dsh-plugin.json cordis.patch.yml locale \
-  public.d.ts package.json LICENSE README.md <repo>/vendor/ds-harness-remote/
-
-# 3) 铺运行时依赖（ignore-scripts 避免跑原生构建）
-cd <repo>/vendor/ds-harness-remote && npm install --omit=dev --ignore-scripts \
-  --no-audit --no-fund qrcode@^1.5.4 werift@0.24.4 ws@^8.21.3 zod@^3.24.1
-# 上一步会生成 node_modules/，即内置依赖
-
-# 4) 重新构建 APK，装到设备上确认引擎日志出现 [dsh-remote] 行
-bash tools/build-apk.sh
+# 在 ds-harness-remote 仓库中先构建 packages/plugin（按其 README / pnpm 脚本）
+find <本仓库>/vendor/ds-harness-remote -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf {} +
+cp -a packages/plugin/{bin,dist,locale,cordis.patch.yml,dsh-plugin.json,public.d.ts,README.md,LICENSE,package.json} \
+  <本仓库>/vendor/ds-harness-remote/
+# 如果依赖清单变化，再按方式 A 的说明重装 node_modules
 ```
 
-## 已验证 / 未验证（2026-10-05，模拟器 community）
+铺包后同样执行上面的 `sed` 补丁步骤。不要把 `packages/plugin/src`、`tests` 或根 `index.js` 混入 vendor。
 
-- ✅ 插件随 APK 出厂、被同步到设备、注册进 profile bundles；
-- ✅ 引擎加载成功：日志出现
-  `[dsh-remote] host identity ready {…, "server":"https://dsh.r2049.cn"}`、
-  `[dsh-remote] client remote-mode identity ready {…}`；
-- ⚠ 未验证完：本环境 DNS 解析不了 `dsh.r2049.cn`，所以中继连接一直
-  `{"code":"CONNECTION_FAILED","retryable":true}`；客户端面板也未在界面里确认
-  （需要能连通中继的环境再看一次）。
-- 预期内的噪音：`CODEX_BINARY_UNAVAILABLE`（Android 上没有 Codex 二进制）。
+### 更新后检查
 
----
-
-> **2026-10-14 更新到 0.5.0**：`npm i @blue-soda/dsh-remote@0.5.0`（125 个包 / 6645 文件 / 64.8 MB 原始），
-> 按与构建期相同的口径裁剪后入库：丢 `*.map` / `*.d.ts` / `test(s)` / `example(s)` / `docs` / `.bin`
-> → **3869 文件 49.6 MB**（旧版 0.4.32 是 3577 文件 31.1 MB；体积增长来自依赖树本身变大）。
-> 旧的 0.4.32 副本备份在 `.cache/vendor-old-0432/`（未入库）。
-
-> **2026-10-14 更新到 0.5.1**：走**方式 A**（npm 发布版），国内镜像
-> `https://registry.npmmirror.com/@blue-soda/dsh-remote/-/dsh-remote-0.5.1.tgz` 直接命中
-> （官方 registry 作为回退，本次未用到）。做法与 0.4.31 相同：**整包替换**（除 `node_modules/`
-> 外全部清掉再铺新包），因为 `package.json` 的 `dependencies` 与 0.5.0 **逐项一致**
-> （`@deepseek-ai/schemastery ^3.18.4` / `qrcode ^1.5.4` / `werift 0.24.4` / `ws ^8.21.3` / `zod ^3.24.1`），
-> 所以 `node_modules/` 原样保留。
-> 并按本文件记录的裁剪口径（丢 `*.map` / `*.d.ts` / `test(s)` / `example(s)` / `docs` / `.bin`）
-> 清理：237 → **124 文件 / 2.39 MB**（0.5.0 时为 66 文件 / 2.36 MB —— 文件数变多是因为 0.5.1 的
-> `dist/` 拆得更细，体积基本持平）。
-> 随包校验：重新构建后在引擎日志里确认出现 `[dsh-remote] host identity ready …`，且 payload 内
-> `dshhome/profiles/web/node_modules/ds-harness-remote/package.json` 的 version = 0.5.1。
-
-> **2026-10-14 更新到 0.5.2**：仍走**方式 A**（npm 发布版），国内镜像
-> `https://registry.npmmirror.com/@blue-soda/dsh-remote/-/dsh-remote-0.5.2.tgz` 直接命中。
-> `dependencies` 与 0.5.1 **逐项一致** → `node_modules/` 原样保留；整包替换 + 按口径裁剪
-> （丢 `*.map` / `*.d.ts` / `test(s)` / `example(s)` / `docs` / `.bin`）后：**66 文件 / 2.25 MB**。
-> 与 0.5.1 同一批处理方式，随后重新构建三个包并在模拟器验收（含"覆盖安装也能拿到新版"）。
-
-> **2026-10-20 更新到 0.5.3**：同「方式 A」（npm 发布版），镜像
-> `https://registry.npmmirror.com/@blue-soda/dsh-remote/-/dsh-remote-0.5.3.tgz` 直接命中。
-> `dependencies` 与 0.5.2 **逐项一致** → `node_modules/` 原样保留；整包替换 + 同口径裁剪后
-> **66 文件 / 2.26 MB**。设备侧升级路径与前两版一致：覆盖安装后**启动一次引擎**即自动同步到新版。
+1. `bash tools/build-apk.sh`（或对应模拟器/发版脚本）。
+2. 引擎日志出现 `[dsh-remote] host identity ready …`，且无 `failed to import`。
+3. `dshhome/logs/plugins.log` 不出现 `RPC channels require a WebServer`。
+4. 插件管理页显示预期版本；remote 状态接口不再持续 405。
+5. `node tools/test-kernel.mjs`，并检查 `tools/overlay-drift.sh` 与 `tools/check-doc-links.sh`。

@@ -1,3 +1,24 @@
+## v1.26.0-community（2026-12-31）
+
+本版在 1.25.1（内核 0.3.0-rc.5）之上把内核升级到 **DSH 0.4.0-rc.2**，内置 remote 升级到 **0.6.3**，versionCode 70。
+
+- 内核 pin、冻结锁文件与运行时清单更新到 0.4.0-rc.2；14 个 Android 补丁按新基线重新三方合并，`changes/*.patch` 与 `upstream.json` 全部重生成。0.4 调整了 DeepSeek 消息错误携带的请求标识，附件层错误归类保留，同时沿用新的 `LlmError` facts。
+- 适配 0.4 的工作区存储 **version 3**：移除应用内已不再调用、会写旧 v2 结构的工作区预置代码；默认工作区继续由 workspace-controller 创建，旧安装的 `workspace.json` 由内核启动时自动迁移。实测模拟器 1.25.1 与真机 1.24.0 升级后工作区/环境记录均保留、未产生重复项。移除 0.4 已不再包含版本的欢迎文案替换，更新内核回归断言。
+- 模拟器验证（DSH_API_35，x86_64 + ndk_translation，root）：1.25.1 覆盖安装与卸载后全新安装均通过；`node tools/test-emulator.mjs <apk>` 全部通过（APK 哈希、内核 0.4.0-rc.2、401 配对页、payload 完整性、node/rg/git/curl/python/bash、WebView）；插件启动日志无 incompatible / failed to import / did not activate。内置 remote 0.6.3 正常加载并输出 host identity ready；未登录，控制连接按预期报 `ACCOUNT_AUTH_REQUIRED`。终端 node-pty 冒烟（`test -t 0`）通过，WebView 进入 0.4 主界面。
+- 真机验证（OnePlus PYS110，Android 17，arm64，KernelSU root）：从 1.24.0-community（DSH 0.2.2-rc.5）覆盖升级到本版；工作区与两条历史会话保留，`workspace.json` 由内核迁移到 version 3。发现旧版 runtime 遗留 18 个 ICU 78.3 文件，完整性自检报 `DRIFT`：已在 internal-patch 解压后按 payload 名单清理 runtime 孤儿（豁免运行期生成的 cacert/gitconfig 与 LINKS 别名），复测 `integrity OK 981/981, bytes=162649817/162649817, 别名=154/154`。控制台显示完整性 OK。
+- 真机上用户此前通过插件管理页安装的 `@blue-soda/dsh-remote` 0.6.1 缺少 Android 的 `webServer` 注入补丁，DSH 0.4 启动时报 `connection: RPC channels require a WebServer`，remote 控制接口持续 405。新增启动期幂等兼容补丁（`patchInstalledRemotePlugin`），扫描 profile 的 `@blue-soda/dsh-remote`、`ds-harness-remote` 及 pnpm 存储目录，只补 `settings, connection, typertGateway` 这一处注入列表；真机上把原始 0.6.1 恢复后复测，App 自动补丁生效，插件启动日志无该错误、状态接口不再 405，版本保持 0.6.1。
+- 内置 remote 升级到 **0.6.3**（从本机 `ds-harness-remote` 的 `packages/plugin` 构建产物替换，npm 同版本当时仍在传播）：包含 DSH 0.4.0-rc.2 适配和账号级浏览器工作区；移除 Android 客户端，Android 端继续作为 Host。内置 `dist/index.js` 重新打上 Android `webServer` 注入补丁，`tools/test-kernel.mjs` 增加防漏断言。真机测试时把 profile 中此前安装的 `@blue-soda/dsh-remote` 0.6.1 从依赖/bundles 移除，确认实际加载内置 0.6.3（设备包 `version=0.6.3`、Remote 侧栏与面板可用、`[dsh-remote] host identity ready`、无 `RPC channels require a WebServer` 或持续 405）；0.6.1 文件留在 node_modules 作为回退，不再被 profile 引用。
+- 维护：删除 `plugins/` 下未被构建使用的嵌套旧副本和未调用的 v2 工作区预置代码；重写 `vendor/`、`plugins/` 的当前版本/布局/更新步骤，历史记录移到各自的 `HISTORY.md`；文档与脚本中的 `am start -n` 改为显式 LAUNCHER intent（App 完全退出后前者会被忽略）；同步修正 0.4 排障、开发/测试入口、贡献说明和自定制 skill 里的过期版本/分支/命令。
+- 已知限制：DSH 0.4 的 `workspace` / `schedule` 存储域已是 version 3，0.3 内核不能读取升级后的文件；需要回退时先备份 `dshhome/storages/workspace.json` 与 `schedule.json`。真机未发送实际模型请求，remote 登录和虚拟屏特权链路未验证。
+
+## v1.25.0-community（本地候选，2026-12-14）
+
+- versionCode 68，DSH 0.3.0-rc.1，Android Node.js 26.14.0，ICU 79.1，remote 0.6.0。
+- 迁移文件操作、会话存储、终端及附件等 Android 补丁。校验上游文件哈希、插件注册、包内清单和运行时库。
+- 适配新版 Web 配对页，修复启动卡住、remote 路由注册时序、启动日志令牌泄露和预览版本显示。
+- 未授权共享存储时使用应用专属默认工作区。串行处理解压与启动，修复 Activity 重建时文件损坏及库别名恢复顺序。
+- 更新构建、模拟器、手动 CI 工作流和发布文档。验证范围见本地验收记录，尚未真机测试。
+
 ## v1.24.0（2026-11-21）
 
 > **一句话**：内核升级到官方最新 **0.2.2-rc.5**；overlay 补丁按 rc5 全量重迁（含两处 Android 关键修复）；

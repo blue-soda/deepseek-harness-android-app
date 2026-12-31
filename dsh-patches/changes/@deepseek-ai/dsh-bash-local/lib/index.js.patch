@@ -1,0 +1,22 @@
+--- a/node_modules/@deepseek-ai/dsh-bash-local/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-bash-local/lib/index.js
+@@ -66,6 +66,10 @@
+ var LocalBashExecutor = class LocalBashExecutor extends ShellExecutor {
+ 	config;
+ 	static inject = ["subprocess"];
++	// Android has no native DSH sandbox. Match the default in cordis.patch.yml.
++	get sandboxMode() {
++		return "danger-full-access";
++	}
+ 	static Config = z.object({
+ 		cwd: z.string().volatile(),
+ 		timeoutMs: z.number().default(12e4).volatile(),
+@@ -82,7 +86,7 @@
+ 	get program() {
+ 		return {
+ 			dialect: "bash",
+-			executable: "bash"
++			executable: process.env.DSH_BASH_PATH || "bash"
+ 		};
+ 	}
+ 	/**

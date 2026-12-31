@@ -8,10 +8,10 @@
 | 悬浮窗（小人/气泡/面板） | `OverlayService.java` | 可见性由 `applyVisibleNow()` 单点决定；停靠/透明度有偏好项 |
 | 无障碍工具后端 | `AccessibilityService.java` | HTTP 端点：`/status /dump /screenshot /tap /input /scroll /touch /back /home …` |
 | 虚拟屏预览 | `VsreenBridgeService.java` | 预览窗顶部小条=拖动搬窗，右侧圆形「—」=收起 |
-| AI 工具（模型看到的 44 个工具） | `plugins/dsh-tool-*/lib/index.js` | 插件是**单一真源**，构建时覆盖进 payload；改完 `node --check` 再构建 |
+| AI 工具（模型看到的 44 个工具） | `plugins/dsh-tool-*/lib/index.js` | 插件是**单一真源**，构建时覆盖进 payload；ESM 语法由构建闸门检查（`node --check` 不能可靠检查模板字符串错误） |
 | 移动端前端行为/样式 | `mobile-patch/mobile.js` / `mobile.css` | 见下方“前端补丁” |
 | 控制台主题 | `console-theme/` | 规范见 `console-theme/THEME-PACK-SPEC.md` |
-| 内核补丁 | `dsh-patches/` | `apply.sh` 在构建期打补丁；overlay 是快照式替换 |
+| 内核补丁 | `dsh-patches/` | `apply.mjs` 在构建期打补丁；changes 保存差异补丁，overlay 只存新增文件 |
 
 ## 2. 前端补丁（最容易踩坑）
 
@@ -38,7 +38,7 @@
 
 ```bash
 # ① 语法体检（括号/大括号失衡最常见，javac 报错在生成文件里很难定位）
-python tools/java-syntax-sanity.py android-app/src/com/deepseek/harness/MainActivity.java
+python3 tools/java-syntax-sanity.py android-app/src/com/deepseek/harness/MainActivity.java
 
 # ② 构建 x64 并装模拟器验证
 bash tools/build-apk.sh --emulator --out .cache/out/x64.apk
@@ -53,11 +53,11 @@ adb logcat -s DeepSeekHarness DSHOverlay VsreenBridge
 ## 4. 改插件（AI 工具）的流程
 
 ```bash
-node --check plugins/dsh-tool-android/lib/index.js       # 先过语法
+node --experimental-vm-modules tools/esm-syntax-check.mjs plugins/dsh-tool-android/lib/index.js
 bash tools/build-apk.sh --emulator --out .cache/out/x64.apk
 adb install -r .cache/out/x64.apk                        # 插件随 payload 一起换
 adb shell "su 0 grep -c '<新代码里的独特字符串>' \
-  /data/user/0/com.deepseek.harness.community/files/payload/dshhome/…/dsh-tool-android/lib/index.js"
+  /data/user/0/com.deepseek.harness.community/files/payload/dshroot/lib/node_modules/@deepseek-ai/dsh-tool-android/lib/index.js"
 ```
 
 约定：

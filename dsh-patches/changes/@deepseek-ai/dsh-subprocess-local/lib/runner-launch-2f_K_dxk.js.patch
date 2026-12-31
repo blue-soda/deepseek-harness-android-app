@@ -1,0 +1,13 @@
+--- a/node_modules/@deepseek-ai/dsh-subprocess-local/lib/runner-launch-2f_K_dxk.js
++++ b/node_modules/@deepseek-ai/dsh-subprocess-local/lib/runner-launch-2f_K_dxk.js
+@@ -675,7 +675,9 @@
+ * @returns Platform process inspector.
+ */
+ function createProcessInspector(platform = process.platform, arch = process.arch, internals = DEFAULT_INTERNALS) {
+-	if (platform === "linux") return new LinuxProcessInspector(arch, internals);
++	// [dsh-android-patch v1.20] Android 就是 Linux（/proc 俱全），复用 Linux 探针；
++	// 否则一开终端就报 "subprocess-local: terminal inspection is unsupported on platform android"。
++	if (platform === "linux" || platform === "android") return new LinuxProcessInspector(arch, internals);
+ 	if (platform === "darwin") return new MacProcessInspector(internals);
+ 	if (platform === "win32") return createWindowsProcessInspector();
+ 	throw new Error(`subprocess-local: terminal inspection is unsupported on platform ${platform}`);

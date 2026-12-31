@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# 检查 docs/ 与根 README 里的相对链接目标是否存在
-cd /c/Workspace/deepseek-harness-android-app || exit 1
+# Check relative links in the maintained documentation, from any working directory.
+set -eu
+cd "$(dirname "$0")/.."
 bad=0
-for f in README.md docs/*.md CONTRIBUTING.md; do
-  [ -f "$f" ] || continue
-  dir="$(dirname "$f")"
-  grep -oE '\]\([^)#]+\.(md|sh|py|env|json|yml|jpg|png)\)' "$f" 2>/dev/null | sed -E 's/^\]\(//; s/\)$//' | while read -r link; do
-    case "$link" in http*|mailto:*) continue ;; esac
-    target="$dir/$link"
-    [ -e "$target" ] || { echo "   ✗ $f → $link"; }
-  done
+for file in README.md CONTRIBUTING.md docs/*.md android-app/{,kernel/,sdk/}README.md dsh-patches/README.md; do
+  while IFS= read -r link; do
+    case "$link" in http*|mailto:*|'#'*) continue ;; esac
+    if [ ! -e "$(dirname "$file")/${link%%#*}" ]; then
+      echo "   ✗ $file → $link"
+      bad=1
+    fi
+  done < <(grep -oE '\]\([^)]+\)' "$file" | sed -E 's/^\]\(//; s/\)$//')
 done
-echo "   （无输出=链接全部有效）"
+exit "$bad"

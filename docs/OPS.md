@@ -4,7 +4,7 @@
 
 | 服务 | 端口 | 由谁提供 | 说明 |
 |---|---|---|---|
-| DSH 引擎（node） | **3086** | `EngineService` 拉起的 node | Web UI / API 都在这 |
+| DSH 引擎（node） | **3086** | `MainActivity` 拉起的 Node | Web UI / API 都在这 |
 | 本地通知/设置/剪贴板 HTTP | **3087** | `MainActivity` 内置 HTTP | 令牌鉴权（`local_token`） |
 | 无障碍屏幕助手 | **3187** | `AccessibilityService` | `/status /dump /screenshot /tap /input …` |
 | 虚拟屏桥（App 内代理） | **9029** | `VsreenBridgeService` | 转发到核心，并做本地鉴权 |
@@ -16,14 +16,12 @@ adb shell "ps -A | grep -E 'binfmt_misc_arm64|bin.js'"   # 引擎进程
 adb shell "ps -A | grep shizuku_server"                   # 特权通道
 ```
 
-> **判活统一用 TCP 端口连通性**（400ms connect），不要只用 HTTP 探测：
+> 启动时验证 DSH 登录页，运行中的判活优先用 TCP 端口连通性（400ms connect），不要只用 HTTP 探测：
 > 引擎跑复杂任务时 HTTP 会 1.2s 超时 → 误判“未运行” → 看门狗反复重启（真实事故）。
 
 ## 2. 令牌与鉴权
 
-```bash
-adb shell "su 0 cat /data/user/0/com.deepseek.harness.community/shared_prefs/dsh_prefs.xml" | grep local_token
-```
+本地服务令牌保存在应用私有偏好中。不要公开偏好文件、Cookie、一次性登录地址或未经脱敏的日志。
 
 - 本地 HTTP（3087 / 9029）都要带 `x-dsh-token`（实现见 `LocalAuth`）；
 - WebView 首次加载用的是带 token 的 URL（日志 `engine token url captured`）。
@@ -42,12 +40,12 @@ adb shell "su 0 cat /data/user/0/com.deepseek.harness.community/shared_prefs/dsh
 
 设备会在启动/控制台刷新时校验 `runtime/` 与随包清单：
 
-- 正常：日志 `payload integrity OK runtime files=… 别名=…`，`files/integrity.txt` 为 `OK …`；
+- 正常：日志 `payload integrity OK runtime files=… 别名=…`，`files/payload-integrity.txt` 为 `OK …`；
 - 异常：`DRIFT …`（文件数/字节/别名不符）。**别名缺失会自动自愈**（重跑 `applyLinks` 并复算）；
 - 兜底：控制台「运行环境」页有「重新解压」入口；实在不行 `adb uninstall` 重装。
 
 ```bash
-adb shell "su 0 cat /data/user/0/com.deepseek.harness.community/files/integrity.txt"
+adb shell "su 0 cat /data/user/0/com.deepseek.harness.community/files/payload-integrity.txt"
 ```
 
 ## 5. 特权通道（root / Shizuku）

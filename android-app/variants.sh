@@ -22,7 +22,7 @@
 DSH_VARIANT="community"
 
 # 社区版：由公开的 community.jks 签名，与官方版可共存。
-# 密钥是【故意公开】的，只用于社区自助构建；绝不用于签名正式发布物。
+# 密钥是【故意公开】的，仅标识社区构建，不能证明发布者身份。
 V_APP_ID="com.deepseek.harness.community"
 V_PORT=3086
 V_EXT_DIR="DeepSeekHarnessCommunity"

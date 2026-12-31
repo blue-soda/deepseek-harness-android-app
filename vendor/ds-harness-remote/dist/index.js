@@ -4064,7 +4064,18 @@ var target = {
 };
 var loopbackRequestSchema = external_exports.discriminatedUnion("op", [
   external_exports.object({ op: external_exports.literal("describe") }).strict(),
-  external_exports.object({ op: external_exports.literal("http.open"), id, ...target, method: external_exports.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]), body: data.optional() }).strict(),
+  external_exports.object({
+    op: external_exports.literal("http.open"),
+    id,
+    ...target,
+    method: external_exports.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]),
+    body: data.optional(),
+    /** When true, the request stays open for `http.write`/`http.end`; the response follows `http.head`. */
+    stream: external_exports.literal(true).optional()
+  }).strict(),
+  external_exports.object({ op: external_exports.literal("http.write"), id, data }).strict(),
+  external_exports.object({ op: external_exports.literal("http.end"), id }).strict(),
+  external_exports.object({ op: external_exports.literal("http.head"), id }).strict(),
   external_exports.object({ op: external_exports.literal("http.read"), id }).strict(),
   external_exports.object({ op: external_exports.literal("close"), id }).strict(),
   external_exports.object({ op: external_exports.literal("ws.open"), id, ...target, protocols: external_exports.array(external_exports.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/)).max(16) }).strict(),
@@ -4142,6 +4153,8 @@ var rpcMethods = [
   "harness.remote.stream.open",
   "harness.remote.stream.close",
   "loopback.call",
+  "remoteWeb.describe",
+  "remoteWeb.call",
   "fileviewer.call",
   "codex.app.call",
   "codex.app.respond",
@@ -7745,7 +7758,7 @@ function eddsa(Point, cHash, eddsaOpts = {}) {
   });
   const { prehash } = eddsaOpts;
   const { BASE, Fp: Fp2, Fn: Fn2 } = Point;
-  const randomBytes8 = eddsaOpts.randomBytes || randomBytes2;
+  const randomBytes9 = eddsaOpts.randomBytes || randomBytes2;
   const adjustScalarBytes3 = eddsaOpts.adjustScalarBytes || ((bytes) => bytes);
   const domain = eddsaOpts.domain || ((data2, ctx, phflag) => {
     _abool2(phflag, "phflag");
@@ -7827,7 +7840,7 @@ function eddsa(Point, cHash, eddsaOpts = {}) {
     signature: 2 * _size,
     seed: _size
   };
-  function randomSecretKey(seed = randomBytes8(lengths.seed)) {
+  function randomSecretKey(seed = randomBytes9(lengths.seed)) {
     return _abytes2(seed, lengths.seed, "seed");
   }
   function keygen(seed) {
@@ -10151,18 +10164,18 @@ function validateTableBytes(numPoints, fpBytes) {
   if (bytes > TABLE_BYTES_MAX)
     throw new Error("invalid window size: table would need ~" + Math.ceil(bytes / 2 ** 20) + " MiB, max " + TABLE_BYTES_MAX / 2 ** 20 + " MiB");
 }
-function probeRandomBytes(randomBytes8, length) {
-  if (randomBytes8 === void 0)
+function probeRandomBytes(randomBytes9, length) {
+  if (randomBytes9 === void 0)
     return void 0;
-  afunction(randomBytes8, "randomBytes");
+  afunction(randomBytes9, "randomBytes");
   try {
-    const probe = randomBytes8(length);
+    const probe = randomBytes9(length);
     if (!isBytes3(probe) || probe.length !== length)
       return void 0;
   } catch {
     return void 0;
   }
-  return randomBytes8;
+  return randomBytes9;
 }
 function validateMSMPoints2(points, c) {
   aarray(points, "points");
@@ -10255,9 +10268,9 @@ var ScalarMultiplier = class {
   baseCanBeBlinded;
   bits;
   // Parametrized with a given Point class (not individual point)
-  constructor(Point, randomBytes8) {
+  constructor(Point, randomBytes9) {
     validatePointCons(Point);
-    this.randomBytes = probeRandomBytes(randomBytes8, BLIND_BYTES);
+    this.randomBytes = probeRandomBytes(randomBytes9, BLIND_BYTES);
     this.Point = Point;
     this.BASE = Point.BASE;
     this.ZERO = Point.ZERO;
@@ -10528,7 +10541,7 @@ function edwards2(params, extraOpts = {}) {
   if (FpLegendre2(Fp2, CURVE.d) !== -1)
     throw new Error("edwards: CURVE.d must be a non-square in Fp for complete addition formulas");
   validateObject2(opts, {}, { uvRatio: "function", randomBytes: "function" });
-  const randomBytes8 = opts.randomBytes === void 0 ? randomBytes4 : opts.randomBytes;
+  const randomBytes9 = opts.randomBytes === void 0 ? randomBytes4 : opts.randomBytes;
   const MASK = _2n6 << BigInt(Fp2.BYTES * 8) - _1n10;
   function isOdd(n) {
     if (!Fp2.isOdd)
@@ -10789,7 +10802,7 @@ function edwards2(params, extraOpts = {}) {
     }
   }
   const normalize = (points) => normalizeZ2(Point, points);
-  const wnaf = new ScalarMultiplier(Point, randomBytes8);
+  const wnaf = new ScalarMultiplier(Point, randomBytes9);
   if (wnaf.bits >= 6)
     Point.BASE.precompute(6);
   Object.freeze(Point.prototype);
@@ -13182,6 +13195,7 @@ import { platform } from "node:os";
 
 // src/server-credentials.ts
 import { chmod, mkdir, readFile, rename as rename2, rm as rm2, stat as stat2, writeFile } from "node:fs/promises";
+import { createHash, randomBytes as randomBytes7 } from "node:crypto";
 import { dirname, join as join2 } from "node:path";
 
 // src/atomic-file.ts
@@ -13265,17 +13279,20 @@ var credentialSchema = external_exports.object({
   schemaVersion: external_exports.literal(1),
   serverUrl: external_exports.string().url(),
   deviceId: external_exports.string().min(1),
-  authorizationMethod: external_exports.enum(["account", "host_registration_code", "owned_device"]),
+  authorizationMethod: external_exports.enum(["account", "deepseek", "host_registration_code", "owned_device"]),
   account: external_exports.string().min(1).max(254).optional(),
   accessToken: external_exports.string().min(16),
   accessTokenExpiresAt: external_exports.number().int().positive(),
   refreshToken: external_exports.string().min(16),
   refreshTokenExpiresAt: external_exports.number().int().positive()
 }).strict();
+var browserAccessKeySchema = external_exports.string().regex(/^[A-Za-z0-9_-]{43}$/u);
 var ServerCredentialStore = class {
   path;
+  browserAccessKeyPath;
   constructor(directory) {
     this.path = join2(directory, "server-credentials.json");
+    this.browserAccessKeyPath = join2(directory, "browser-access.key");
   }
   /** Serialize the complete read/refresh/write transaction across processes.
    *
@@ -13325,9 +13342,45 @@ var ServerCredentialStore = class {
     return record7;
   }
   async clear() {
-    await rm2(this.path, { force: true });
+    await Promise.all([
+      rm2(this.path, { force: true }),
+      // A browser workspace link is a long-lived credential. Signing out of
+      // Remote must leave no usable key behind on this machine.
+      this.clearBrowserAccessKey()
+    ]);
+  }
+  /** The local browser workspace key, or undefined when this Host has not issued a link. */
+  async loadBrowserAccessKey() {
+    if (!await exists(this.browserAccessKeyPath)) return void 0;
+    await assertPrivateMode(this.browserAccessKeyPath);
+    try {
+      return browserAccessKeySchema.parse((await readFile(this.browserAccessKeyPath, "utf8")).trim());
+    } catch (error) {
+      throw new ServerCredentialsInvalidError(`browser access key is invalid: ${safeMessage(error)}`);
+    }
+  }
+  /**
+   * Return the current key, or create one. `rotate` replaces the key instead of
+   * reusing it; the caller then registers the new digest on the Server, which
+   * drops every browser session the previous key opened.
+   */
+  async ensureBrowserAccessKey(rotate = false) {
+    if (!rotate) {
+      const existing = await this.loadBrowserAccessKey();
+      if (existing !== void 0) return existing;
+    }
+    const key = randomBytes7(32).toString("base64url");
+    await atomicWrite(this.browserAccessKeyPath, `${key}
+`);
+    return key;
+  }
+  async clearBrowserAccessKey() {
+    await rm2(this.browserAccessKeyPath, { force: true });
   }
 };
+function browserAccessDigest(key) {
+  return createHash("sha256").update(key).digest("hex");
+}
 var ServerCredentialsInvalidError = class extends Error {
   code = "SERVER_CREDENTIALS_INVALID";
 };
@@ -13432,7 +13485,8 @@ var entryConfigSchema = s.object({
     s.object({
       initialDelayMs: s.number(),
       maxDelayMs: s.number(),
-      jitter: s.number()
+      jitter: s.number(),
+      replacedRetryMs: s.number()
     })
   ]),
   codex: s.object({
@@ -13440,24 +13494,46 @@ var entryConfigSchema = s.object({
     binary: s.string(),
     showUnprojectedSessions: s.boolean()
   }),
-  acp: s.object({ enabled: s.boolean(), backends: s.array(s.object({ id: s.string(), enabled: s.boolean(), command: s.string(), args: s.array(s.string()), cwd: s.string() })) })
+  acp: s.object({
+    enabled: s.boolean(),
+    backends: s.array(s.object({
+      id: s.string(),
+      enabled: s.boolean(),
+      command: s.string(),
+      args: s.array(s.string()),
+      cwd: s.string()
+    })),
+    backend: s.string(),
+    command: s.string(),
+    args: s.array(s.string()),
+    cwd: s.string()
+  })
 });
 function withVolatileSchema(schema) {
   const volatile = schema.volatile;
   return typeof volatile === "function" ? volatile.call(schema) : schema;
 }
 var Config = withVolatileSchema(entryConfigSchema);
+var retryDelay = external_exports.number().int().positive().max(2147483647);
 var reconnectSchema = external_exports.union([
   external_exports.boolean(),
   external_exports.object({
     initialDelayMs: external_exports.number().int().min(100).max(6e4).optional(),
     maxDelayMs: external_exports.number().int().min(1e3).max(3e5).optional(),
+    replacedRetryMs: retryDelay.optional(),
     jitter: external_exports.number().min(0).max(1).optional()
   }).strict()
 ]);
+var backendId = external_exports.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/i);
+var acpCommand = external_exports.object({
+  enabled: external_exports.boolean().optional(),
+  command: external_exports.string().trim().min(1).max(4096).optional(),
+  args: external_exports.array(external_exports.string().max(4096)).max(32).optional(),
+  cwd: external_exports.string().max(4096).optional()
+}).strict();
 var configSchema = external_exports.object({
   enabled: external_exports.boolean().optional(),
-  // Older patches - including the plugin's own shipped `cordis.patch.yml` - seed `role`. It means nothing
+  // Older patches seed `role`. It means nothing
   // now: a device has one identity and the control switch decides whether it accepts control. It must stay
   // *accepted* all the same, or upgrading would fail to activate the plugin on every existing installation.
   role: external_exports.enum(["host", "client", "both"]).optional(),
@@ -13474,8 +13550,31 @@ var configSchema = external_exports.object({
     binary: external_exports.string().trim().min(1).max(4096).optional(),
     showUnprojectedSessions: external_exports.boolean().optional()
   }).strict().optional(),
-  acp: external_exports.object({ enabled: external_exports.boolean().optional(), backends: external_exports.array(external_exports.object({ id: external_exports.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/i), enabled: external_exports.boolean().optional(), command: external_exports.string().trim().min(1).max(4096).optional(), args: external_exports.array(external_exports.string().max(4096)).max(32).optional(), cwd: external_exports.string().max(4096).optional() }).strict()).max(12).optional(), backend: external_exports.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/i).optional(), command: external_exports.string().trim().min(1).max(4096).optional(), args: external_exports.array(external_exports.string().max(4096)).max(32).optional(), cwd: external_exports.string().max(4096).optional() }).strict().optional()
+  acp: acpCommand.extend({
+    backends: external_exports.array(acpCommand.extend({ id: backendId })).max(12).optional(),
+    backend: backendId.optional()
+  }).optional()
 }).strict();
+function resolveAcp(config) {
+  const defaults = /* @__PURE__ */ new Map([["codex", "codex"], ["cursor", "agent"], ["kimi", "kimi"]]);
+  const ids = /* @__PURE__ */ new Set([...defaults.keys(), ...config?.backends?.map((item) => item.id) ?? []]);
+  if (config?.backend) ids.add(config.backend);
+  return {
+    enabled: config?.enabled ?? true,
+    backends: Array.from(ids, (id4) => {
+      const backend = config?.backends?.find((item) => item.id === id4);
+      const legacy = config?.backend === id4 ? config : void 0;
+      const cwd = backend?.cwd ?? legacy?.cwd;
+      return {
+        id: id4,
+        enabled: backend?.enabled ?? legacy?.enabled ?? true,
+        command: backend?.command ?? legacy?.command ?? defaults.get(id4) ?? id4,
+        args: backend?.args ?? legacy?.args ?? ["acp"],
+        ...cwd ? { cwd } : {}
+      };
+    })
+  };
+}
 function resolveConfig(input2 = {}, env = process.env) {
   const parsed = configSchema.parse(input2);
   const reconnect = typeof parsed.reconnect === "object" ? parsed.reconnect : {};
@@ -13506,7 +13605,7 @@ function resolveConfig(input2 = {}, env = process.env) {
       // minutes - well outside the Server's 40-65 s reap window - and then tries again, taking over as soon
       // as that instance leaves. Giving up for good is how the device stayed offline after the winner left.
       // The fixture matrix needs a short interval to watch a standby take over, so an operator can override it.
-      replacedRetryMs: reconnect.replacedRetryMs ?? (Number.isFinite(Number(env.DSH_REMOTE_RECONNECT_REPLACED_RETRY_MS)) ? Number(env.DSH_REMOTE_RECONNECT_REPLACED_RETRY_MS) : 3e5)
+      replacedRetryMs: reconnect.replacedRetryMs ?? retryDelay.catch(3e5).parse(Number(env.DSH_REMOTE_RECONNECT_REPLACED_RETRY_MS))
     },
     codex: {
       // Off by default (2026-10-14). Carrying another agent's workspaces is a capability the user opts into, not
@@ -13517,16 +13616,12 @@ function resolveConfig(input2 = {}, env = process.env) {
       binary: parsed.codex?.binary ?? "codex",
       showUnprojectedSessions: parsed.codex?.showUnprojectedSessions ?? true
     },
-    acp: { enabled: parsed.acp?.enabled ?? true, backends: [.../* @__PURE__ */ new Set(["codex", "cursor", "kimi", ...parsed.acp?.backends?.map((item) => item.id) ?? []])].map((id4) => {
-      const d = parsed.acp?.backends?.find((x) => x.id === id4);
-      const legacy = parsed.acp?.backend === id4 ? parsed.acp : void 0;
-      return { id: id4, enabled: d?.enabled ?? legacy?.enabled ?? true, command: d?.command ?? legacy?.command ?? { codex: "codex", cursor: "agent", kimi: "kimi" }[id4] ?? id4, args: d?.args ?? legacy?.args ?? ["acp"], ...d?.cwd ?? legacy?.cwd ? { cwd: d?.cwd ?? legacy?.cwd } : {} };
-    }) }
+    acp: resolveAcp(parsed.acp)
   };
 }
 function normalizeServerUrl(value) {
   const url = new URL(value);
-  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "::1";
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
   if (url.protocol !== "https:" && !(local && url.protocol === "http:")) {
     throw new TypeError("serverUrl must use HTTPS (HTTP is allowed only for localhost)");
   }
@@ -13543,7 +13638,7 @@ function normalizeServerUrl(value) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.6.0";
+var PLUGIN_VERSION = "0.6.3";
 
 // src/server-api.ts
 var ENABLED_QR_PROVIDERS = ["github"];
@@ -13580,8 +13675,12 @@ var HostServerApi = class {
   }
   /** Check the persisted device credential without issuing or refreshing one. */
   async hasStoredAuthorization() {
+    return await this.storedAuthorizationMethod() !== void 0;
+  }
+  async storedAuthorizationMethod() {
     const identity = this.requireIdentity();
-    return await this.store.load(this.baseUrl, identity.deviceId) !== void 0;
+    const stored = await this.store.load(this.baseUrl, identity.deviceId);
+    return stored !== void 0 && stored.refreshTokenExpiresAt > Date.now() ? stored.authorizationMethod : void 0;
   }
   /**
    * Drop the in-memory credential cache so the next request reads what is on disk.
@@ -13622,6 +13721,29 @@ var HostServerApi = class {
       await this.clearAuthorization();
     }
   }
+  /**
+   * Return the Host-local browser workspace key and register its digest with
+   * the Server. The key is generated and kept on this machine; the Server only
+   * learns its SHA-256 digest, which lets it recognize the bearer link without
+   * being able to reconstruct it.
+   */
+  async browserAccessKey(options = {}) {
+    this.requireIdentity();
+    const key = await this.store.ensureBrowserAccessKey(options.rotate === true);
+    await this.request("/api/v1/devices/self/browser-access", {
+      method: "POST",
+      body: JSON.stringify({ hash: browserAccessDigest(key) })
+    });
+    return key;
+  }
+  /** Revoke every browser session opened from this Host and drop its local key. */
+  async revokeBrowserAccess() {
+    try {
+      await this.request("/api/v1/devices/self/browser-access", { method: "DELETE" });
+    } finally {
+      await this.store.clearBrowserAccessKey();
+    }
+  }
   async authorizeWithAccount(identity, email, password) {
     this.bindIdentity(identity);
     const account = email.trim();
@@ -13637,6 +13759,7 @@ var HostServerApi = class {
       account: login2.account,
       authorizationMethod: "account"
     });
+    await this.store.clearBrowserAccessKey();
     return {
       method: "account",
       account: login2.account,
@@ -13663,10 +13786,11 @@ var HostServerApi = class {
     await this.register(identity, {
       accountToken: login2.token,
       account: login2.account,
-      authorizationMethod: "account"
+      authorizationMethod: "deepseek"
     });
+    await this.store.clearBrowserAccessKey();
     return {
-      method: "account",
+      method: "deepseek",
       account: login2.account,
       expiresAt: login2.expiresAt,
       isAdmin: login2.isAdmin
@@ -13732,6 +13856,7 @@ var HostServerApi = class {
     this.credentials = await this.saveTokens(identity, validateTokens(tokens), {
       authorizationMethod: "host_registration_code"
     });
+    await this.store.clearBrowserAccessKey();
     return { method: "host_registration_code" };
   }
   async authenticate(identity = this.requireIdentity()) {
@@ -15005,12 +15130,13 @@ var REJECTED_HELLO_CODES = /* @__PURE__ */ new Set([
 ]);
 
 // src/loopback-preview.ts
-import { randomBytes as randomBytes7, randomUUID } from "node:crypto";
+import { randomBytes as randomBytes8, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 
 // src/loopback-host.ts
 import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { WebSocket as WebSocket2 } from "ws";
 
 // src/safe-error.ts
@@ -15045,6 +15171,10 @@ var HOP_HEADERS = /* @__PURE__ */ new Set([
   "x-forwarded-host",
   "x-forwarded-proto"
 ]);
+function authorityOf(host, port) {
+  const literal = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+  return `${literal}:${port}`;
+}
 function cleanHeaders(headers) {
   const removed = new Set(HOP_HEADERS);
   for (const [name2, value] of headers) if (name2.toLowerCase() === "connection") {
@@ -15056,9 +15186,15 @@ function headerPairs(headers) {
   return Object.entries(headers).flatMap(([name2, value]) => value === void 0 ? [] : (Array.isArray(value) ? value : [value]).map((item) => [name2, item]));
 }
 var LoopbackHost = class {
-  constructor(getPorts, onClose) {
+  constructor(getPorts, onClose, options = {}) {
     this.onClose = onClose;
     this.ports = [...getPorts()];
+    this.host = options.host ?? "127.0.0.1";
+    this.protocol = options.protocol ?? "http:";
+    this.rejectUnauthorized = options.rejectUnauthorized ?? true;
+    this.maxConnections = options.maxConnections ?? LOOPBACK_MAX_CONNECTIONS;
+    this.maxWsPayload = options.maxWsPayload ?? LOOPBACK_MAX_WS_BYTES;
+    this.maxWsQueueBytes = options.maxWsQueueBytes ?? 1024 * 1024;
     this.timer = setInterval(() => {
       for (const [id4, handle] of this.handles) if (Date.now() - handle.touched > 6e4) this.close(id4);
     }, 1e4);
@@ -15068,6 +15204,12 @@ var LoopbackHost = class {
   ports;
   closed = false;
   timer;
+  host;
+  protocol;
+  rejectUnauthorized;
+  maxConnections;
+  maxWsPayload;
+  maxWsQueueBytes;
   setPorts(ports) {
     this.ports = [...ports];
     const allowed = new Set(ports);
@@ -15087,7 +15229,7 @@ var LoopbackHost = class {
         "This preview port is not allowed. Add it to loopback.ports in the Host Remote settings and save the access settings. / \u8BF7\u5728 Host Remote \u8BBE\u7F6E\u4E2D\u5141\u8BB8\u6B64\u9884\u89C8\u7AEF\u53E3\u5E76\u4FDD\u5B58\u8BBF\u95EE\u8BBE\u7F6E\u3002"
       );
       if (this.handles.has(value.id)) throw new RpcError("REQUEST_CONFLICT", "Preview handle is already in use.");
-      if (this.handles.size >= LOOPBACK_MAX_CONNECTIONS) throw new RpcError("RATE_LIMITED", "Too many active preview requests.");
+      if (this.handles.size >= this.maxConnections) throw new RpcError("RATE_LIMITED", "Too many active preview requests.");
       let openedHandle;
       try {
         const opening = value.op === "http.open" ? this.openHttp(value) : this.openWs(value);
@@ -15101,11 +15243,74 @@ var LoopbackHost = class {
     const handle = this.handles.get(value.id);
     if (handle === void 0) throw new RpcError("LOOPBACK_CLOSED", "Preview request closed; reload the preview.");
     handle.touched = Date.now();
-    if (value.op === "http.read" && handle.kind === "http") {
+    if (handle.kind === "http") {
+      if (value.op === "http.write") {
+        if (!handle.streaming) throw new RpcError("INVALID_MESSAGE", "This HTTP request is not streaming.");
+        if (handle.ended) throw new RpcError("LOOPBACK_CLOSED", "The streaming request body is already closed.");
+        const data2 = Buffer.from(value.data, "base64");
+        if (data2.length > LOOPBACK_MAX_BODY_BYTES) throw new RpcError("FRAME_TOO_LARGE", "The streaming chunk exceeds the loopback limit.");
+        try {
+          await new Promise((resolve5, reject) => {
+            const request = handle.request;
+            const cleanup = () => {
+              request.off("drain", onDrain);
+              request.off("error", onError);
+              request.off("close", onClose);
+            };
+            const onDrain = () => {
+              cleanup();
+              resolve5();
+            };
+            const onError = () => {
+              cleanup();
+              reject(new Error("write"));
+            };
+            const onClose = () => {
+              cleanup();
+              reject(new Error("write"));
+            };
+            if (request.write(data2)) {
+              cleanup();
+              resolve5();
+              return;
+            }
+            request.once("drain", onDrain);
+            request.once("error", onError);
+            request.once("close", onClose);
+          });
+        } catch {
+          this.close(value.id, handle);
+          throw new RpcError("LOOPBACK_READ_FAILED", "The DSH Web upload could not be written.");
+        }
+        return { written: data2.length };
+      }
+      if (value.op === "http.end") {
+        if (!handle.streaming) throw new RpcError("INVALID_MESSAGE", "This HTTP request is not streaming.");
+        if (!handle.ended) {
+          handle.ended = true;
+          try {
+            handle.request.end();
+          } catch {
+            this.close(value.id, handle);
+            throw new RpcError("LOOPBACK_READ_FAILED", "The DSH Web upload could not be ended.");
+          }
+        }
+        return { ended: true };
+      }
+      if (value.op === "http.head") {
+        try {
+          return await this.waitForResponse(handle, 6e4);
+        } catch {
+          this.close(value.id, handle);
+          throw new RpcError("LOOPBACK_READ_FAILED", "The DSH Web did not return a response.");
+        }
+      }
+      if (value.op !== "http.read") throw new RpcError("INVALID_MESSAGE", "HTTP handle operation is not supported.");
       if (handle.reading) throw new RpcError("REQUEST_CONFLICT", "Only one preview read may be pending.");
+      const response = handle.response;
+      if (response === void 0) throw new RpcError("INVALID_MESSAGE", "The HTTP response has not started.");
       handle.reading = true;
       try {
-        const response = handle.response;
         let chunk = response.read(Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES));
         if (chunk === null && !response.readableEnded && !response.destroyed) {
           await new Promise((resolve5, reject) => {
@@ -15145,7 +15350,7 @@ var LoopbackHost = class {
     if (handle.kind === "ws") {
       if (value.op === "ws.send") {
         const data2 = Buffer.from(value.data, "base64");
-        if (data2.length > LOOPBACK_MAX_WS_BYTES || handle.socket.bufferedAmount > 1024 * 1024) {
+        if (data2.length > this.maxWsPayload || handle.socket.bufferedAmount > 4 * 1024 * 1024) {
           this.close(value.id);
           throw new RpcError("RATE_LIMITED", "Preview WebSocket buffer exceeded its limit.");
         }
@@ -15169,7 +15374,7 @@ var LoopbackHost = class {
           });
           let bytes = 0;
           const messages = [];
-          while (handle.messages.length > 0 && bytes < LOOPBACK_MAX_WS_BYTES) {
+          while (handle.messages.length > 0 && bytes < this.maxWsQueueBytes) {
             const message = handle.messages.shift();
             bytes += message.data.length;
             messages.push(message);
@@ -15197,6 +15402,7 @@ var LoopbackHost = class {
     if (expected !== void 0 && handle !== expected) return;
     this.handles.delete(id4);
     if (handle?.kind === "http") {
+      this.failResponse(handle, new Error("closed"));
       handle.response?.destroy();
       handle.request.destroy();
     }
@@ -15209,19 +15415,25 @@ var LoopbackHost = class {
     }
   }
   openHttp(value) {
+    const stream = value.stream === true;
     const body = value.body === void 0 ? void 0 : Buffer.from(value.body, "base64");
-    if ((body?.length ?? 0) > LOOPBACK_MAX_BODY_BYTES) throw new Error("body limit");
+    if (stream && body !== void 0) return Promise.reject(new Error("stream open with body"));
+    if ((body?.length ?? 0) > LOOPBACK_MAX_BODY_BYTES) return Promise.reject(new Error("body limit"));
     return new Promise((resolve5, reject) => {
       const headers = Object.fromEntries(cleanHeaders(value.headers));
       let handle;
-      const request = httpRequest({
-        hostname: "127.0.0.1",
+      let settled = false;
+      let timer;
+      const requestFn = this.protocol === "https:" ? httpsRequest : httpRequest;
+      const request = requestFn({
+        hostname: this.host,
         port: value.port,
         method: value.method,
         path: value.path,
         headers,
         agent: false,
-        maxHeaderSize: 32 * 1024
+        maxHeaderSize: 32 * 1024,
+        ...this.protocol === "https:" ? { rejectUnauthorized: this.rejectUnauthorized } : {}
       }, (response) => {
         if (this.handles.get(value.id) !== handle) {
           response.destroy();
@@ -15229,30 +15441,86 @@ var LoopbackHost = class {
         }
         handle.response = response;
         response.on("error", () => void 0);
-        clearTimeout(timer);
+        if (timer !== void 0) clearTimeout(timer);
+        this.settleResponseWaiters(handle);
+        if (stream || settled) return;
+        settled = true;
         resolve5({ status: response.statusCode ?? 502, headers: cleanHeaders(headerPairs(response.headers)) });
       });
-      const timer = setTimeout(() => {
+      const finish = (error) => {
+        if (timer !== void 0) clearTimeout(timer);
+        this.failResponse(handle, error);
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+      if (!stream) timer = setTimeout(() => {
         request.destroy();
-        reject(new Error("timeout"));
+        finish(new Error("timeout"));
       }, 2e4);
-      request.on("error", () => {
-        clearTimeout(timer);
-        reject(new Error("upstream"));
-      });
-      handle = { kind: "http", port: value.port, request, reading: false, total: 0, touched: Date.now() };
+      request.on("error", () => finish(new Error("upstream")));
+      handle = {
+        kind: "http",
+        port: value.port,
+        request,
+        reading: false,
+        total: 0,
+        touched: Date.now(),
+        streaming: stream,
+        ended: !stream,
+        waiters: []
+      };
       this.handles.set(value.id, handle);
-      request.end(body);
+      if (stream) {
+        settled = true;
+        resolve5({ streaming: true });
+      } else {
+        request.end(body);
+      }
+    });
+  }
+  responseHead(response) {
+    return { status: response.statusCode ?? 502, headers: cleanHeaders(headerPairs(response.headers)) };
+  }
+  settleResponseWaiters(handle) {
+    for (const waiter of handle.waiters.splice(0)) waiter();
+  }
+  failResponse(handle, error) {
+    if (handle.responseError === void 0) handle.responseError = error;
+    for (const waiter of handle.waiters.splice(0)) waiter(handle.responseError);
+  }
+  waitForResponse(handle, timeoutMs) {
+    if (handle.response !== void 0) return Promise.resolve(this.responseHead(handle.response));
+    if (handle.responseError !== void 0) return Promise.reject(handle.responseError);
+    return new Promise((resolve5, reject) => {
+      let timer;
+      const waiter = (error) => {
+        clearTimeout(timer);
+        if (error !== void 0) {
+          reject(error);
+          return;
+        }
+        if (handle.response !== void 0) resolve5(this.responseHead(handle.response));
+        else reject(new Error("closed"));
+      };
+      handle.waiters.push(waiter);
+      timer = setTimeout(() => {
+        const index = handle.waiters.indexOf(waiter);
+        if (index >= 0) handle.waiters.splice(index, 1);
+        reject(new Error("timeout"));
+      }, timeoutMs);
     });
   }
   openWs(value) {
     return new Promise((resolve5, reject) => {
-      const socket = new WebSocket2(`ws://127.0.0.1:${value.port}${value.path}`, value.protocols, {
+      const scheme = this.protocol === "https:" ? "wss" : "ws";
+      const socket = new WebSocket2(`${scheme}://${authorityOf(this.host, value.port)}${value.path}`, value.protocols, {
         headers: Object.fromEntries(cleanHeaders(value.headers)),
         followRedirects: false,
         handshakeTimeout: 15e3,
-        maxPayload: LOOPBACK_MAX_WS_BYTES,
-        perMessageDeflate: false
+        maxPayload: this.maxWsPayload,
+        perMessageDeflate: false,
+        ...this.protocol === "https:" ? { rejectUnauthorized: this.rejectUnauthorized } : {}
       });
       const handle = { kind: "ws", port: value.port, socket, messages: [], bytes: 0, reading: false, closed: false, touched: Date.now() };
       this.handles.set(value.id, handle);
@@ -15260,7 +15528,7 @@ var LoopbackHost = class {
       socket.on("message", (data2, binary) => {
         if (handle.closed) return;
         const message = { data: Buffer.from(data2).toString("base64"), binary };
-        if (handle.bytes + message.data.length > 1024 * 1024 || handle.messages.length >= 256) {
+        if (handle.bytes + message.data.length > this.maxWsQueueBytes || handle.messages.length >= 256) {
           this.close(value.id, handle);
           return;
         }
@@ -15320,7 +15588,7 @@ var LoopbackPreview = class {
     this.servers.clear();
   }
   async start(port) {
-    const hostname4 = `dsh-${randomBytes7(24).toString("hex")}.localhost`;
+    const hostname3 = `dsh-${randomBytes8(24).toString("hex")}.localhost`;
     let authority = "";
     const accepted = (req) => req.headers.host === authority && (req.headers.origin === void 0 || req.headers.origin === `http://${authority}`) && req.headers["service-worker"] === void 0;
     const server = createServer((req, res) => {
@@ -15382,7 +15650,7 @@ var LoopbackPreview = class {
       server.close();
       throw new Error("Preview listener unavailable");
     }
-    authority = `${hostname4}:${address.port}`;
+    authority = `${hostname3}:${address.port}`;
     if (this.lifetime.signal.aborted) {
       server.close();
       ws.close();
@@ -15517,6 +15785,144 @@ var LoopbackPreview = class {
     if (!this.lifetime.signal.aborted) await this.client.rpc("loopback.call", { op: "close", id: id4 }).catch(() => void 0);
   }
 };
+
+// ../client-core/dist/secure-transport.js
+var ClientSecureTransport = class {
+  inner;
+  identity;
+  host;
+  noise;
+  unsubscribeInner;
+  incoming = new SecureMessageCodec();
+  outgoing = new SecureMessageCodec();
+  closed = false;
+  sends = new SerialSend();
+  constructor(inner, identity, host) {
+    this.inner = inner;
+    this.identity = identity;
+    this.host = host;
+  }
+  async connect() {
+    this.closed = false;
+    this.incoming.reset();
+    this.outgoing.reset();
+    await this.inner.connect();
+    const info = this.inner.connectionInfo();
+    if (info.localDeviceId !== this.identity.deviceId || info.remoteDeviceId !== this.host.deviceId) {
+      await this.inner.close();
+      throw new Error("The relay connection is bound to an unexpected device.");
+    }
+    const noise = new NoiseIkSession({
+      role: "initiator",
+      localPrivateKey: this.identity.privateKey,
+      localPublicKey: this.identity.publicKey,
+      remotePublicKey: this.host.publicKey,
+      prologue: createNoisePrologue(info.connectionId, this.host.deviceId, this.identity.deviceId)
+    });
+    this.noise = noise;
+    try {
+      await waitForResponder(this.inner, noise);
+    } catch (error) {
+      noise.destroy();
+      this.noise = void 0;
+      await this.inner.close();
+      throw error;
+    }
+  }
+  async send(data2) {
+    if (data2.byteLength > MAX_SECURE_MESSAGE_BYTES)
+      throw new Error("Secure message exceeds the reassembly limit.");
+    const noise = this.requireNoise();
+    try {
+      await this.sends.run(data2.byteLength, async () => {
+        if (this.closed || this.noise !== noise)
+          throw new Error("Secure transport replaced");
+        for (const plaintext of this.outgoing.encode(data2))
+          await this.inner.send(noise.encrypt(plaintext));
+      });
+    } catch (error) {
+      await this.close().catch(() => void 0);
+      throw error;
+    }
+  }
+  onMessage(handler) {
+    this.unsubscribeInner?.();
+    this.unsubscribeInner = this.inner.onMessage((data2) => {
+      const noise = this.noise;
+      if (noise === void 0 || !noise.complete || this.closed)
+        return;
+      try {
+        const message = this.incoming.decode(noise.decrypt(data2));
+        if (message !== void 0)
+          handler(message);
+      } catch {
+        void this.close();
+      }
+    });
+    return () => {
+      this.unsubscribeInner?.();
+      this.unsubscribeInner = void 0;
+    };
+  }
+  onClose(handler) {
+    return this.inner.onClose?.(handler) ?? (() => void 0);
+  }
+  async close() {
+    if (this.closed)
+      return;
+    this.closed = true;
+    this.unsubscribeInner?.();
+    this.unsubscribeInner = void 0;
+    this.incoming.reset();
+    this.outgoing.reset();
+    this.noise?.destroy();
+    this.noise = void 0;
+    await this.inner.close();
+  }
+  getStats() {
+    return this.inner.getStats();
+  }
+  requireNoise() {
+    if (this.noise === void 0 || !this.noise.complete || this.closed) {
+      throw Object.assign(new Error("The authenticated Noise channel is not connected."), { code: "TRANSPORT_CLOSED" });
+    }
+    return this.noise;
+  }
+};
+async function waitForResponder(inner, noise) {
+  await new Promise((resolve5, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => finish(new Error("Noise IK handshake timed out.")), 1e4);
+    const unsubscribe = inner.onHandshake((step, data2) => {
+      if (settled)
+        return;
+      try {
+        if (step !== 2)
+          throw new Error("Noise IK responder sent an out-of-order handshake message.");
+        noise.readHandshake(data2);
+        if (!noise.complete)
+          throw new Error("Noise IK handshake did not complete.");
+        finish();
+      } catch (error) {
+        finish(error instanceof Error ? error : new Error("Noise IK handshake failed."));
+      }
+    });
+    const finish = (error) => {
+      if (settled)
+        return;
+      settled = true;
+      clearTimeout(timer);
+      unsubscribe();
+      if (error === void 0)
+        resolve5();
+      else
+        reject(error);
+    };
+    void inner.sendHandshake(1, noise.writeHandshake()).catch((error) => {
+      finish(error instanceof Error ? error : new Error("Noise IK handshake failed."));
+    });
+  });
+}
 
 // ../client-core/dist/remote-gateway.js
 var DIRECT_REMOTE_CALL_BYTES = 2 * 1024 * 1024;
@@ -16411,129 +16817,6 @@ var ApiProxySwitch = class {
   }
 };
 
-// src/client-secure-transport.ts
-var ClientSecureTransport = class {
-  constructor(inner, identity, host) {
-    this.inner = inner;
-    this.identity = identity;
-    this.host = host;
-  }
-  noise;
-  unsubscribeInner;
-  incoming = new SecureMessageCodec();
-  outgoing = new SecureMessageCodec();
-  closed = false;
-  sends = new SerialSend();
-  async connect() {
-    this.closed = false;
-    this.incoming.reset();
-    this.outgoing.reset();
-    await this.inner.connect();
-    const info = this.inner.connectionInfo();
-    if (info.localDeviceId !== this.identity.deviceId || info.remoteDeviceId !== this.host.deviceId) {
-      await this.inner.close();
-      throw new Error("The relay connection is bound to an unexpected device.");
-    }
-    const noise = new NoiseIkSession({
-      role: "initiator",
-      localPrivateKey: this.identity.privateKey,
-      localPublicKey: this.identity.publicKey,
-      remotePublicKey: this.host.publicKey,
-      prologue: createNoisePrologue(info.connectionId, this.host.deviceId, this.identity.deviceId)
-    });
-    this.noise = noise;
-    try {
-      await waitForResponder(this.inner, noise);
-    } catch (error) {
-      noise.destroy();
-      this.noise = void 0;
-      await this.inner.close();
-      throw error;
-    }
-  }
-  async send(data2) {
-    if (data2.byteLength > MAX_SECURE_MESSAGE_BYTES) throw new Error("Secure message exceeds the reassembly limit.");
-    const noise = this.requireNoise();
-    try {
-      await this.sends.run(data2.byteLength, async () => {
-        if (this.closed || this.noise !== noise) throw new Error("Secure transport replaced");
-        for (const plaintext of this.outgoing.encode(data2)) await this.inner.send(noise.encrypt(plaintext));
-      });
-    } catch (error) {
-      await this.close().catch(() => void 0);
-      throw error;
-    }
-  }
-  onMessage(handler) {
-    this.unsubscribeInner?.();
-    this.unsubscribeInner = this.inner.onMessage((data2) => {
-      const noise = this.noise;
-      if (noise === void 0 || !noise.complete || this.closed) return;
-      try {
-        const message = this.incoming.decode(noise.decrypt(data2));
-        if (message !== void 0) handler(message);
-      } catch {
-        void this.close();
-      }
-    });
-    return () => {
-      this.unsubscribeInner?.();
-      this.unsubscribeInner = void 0;
-    };
-  }
-  onClose(handler) {
-    return this.inner.onClose?.(handler) ?? (() => void 0);
-  }
-  async close() {
-    if (this.closed) return;
-    this.closed = true;
-    this.unsubscribeInner?.();
-    this.unsubscribeInner = void 0;
-    this.incoming.reset();
-    this.outgoing.reset();
-    this.noise?.destroy();
-    this.noise = void 0;
-    await this.inner.close();
-  }
-  getStats() {
-    return this.inner.getStats();
-  }
-  requireNoise() {
-    if (this.noise === void 0 || !this.noise.complete || this.closed) {
-      throw Object.assign(new Error("The authenticated Noise channel is not connected."), { code: "TRANSPORT_CLOSED" });
-    }
-    return this.noise;
-  }
-};
-async function waitForResponder(inner, noise) {
-  await new Promise((resolve5, reject) => {
-    let settled = false;
-    const timer = setTimeout(() => finish(new Error("Noise IK handshake timed out.")), 1e4);
-    const unsubscribe = inner.onHandshake((step, data2) => {
-      if (settled) return;
-      try {
-        if (step !== 2) throw new Error("Noise IK responder sent an out-of-order handshake message.");
-        noise.readHandshake(data2);
-        if (!noise.complete) throw new Error("Noise IK handshake did not complete.");
-        finish();
-      } catch (error) {
-        finish(error instanceof Error ? error : new Error("Noise IK handshake failed."));
-      }
-    });
-    const finish = (error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      unsubscribe();
-      if (error === void 0) resolve5();
-      else reject(error);
-    };
-    void inner.sendHandshake(1, noise.writeHandshake()).catch((error) => {
-      finish(error instanceof Error ? error : new Error("Noise IK handshake failed."));
-    });
-  });
-}
-
 // src/control-route.ts
 var CONTROL_RPC_PREFIX = "/ds-harness-remote";
 var STATUS_STREAM_ENDPOINT = "status.events";
@@ -16541,22 +16824,37 @@ var STATUS_STREAM_PATH = `${CONTROL_RPC_PREFIX}/${STATUS_STREAM_ENDPOINT}`;
 var ENDPOINT_SEGMENT_PATTERN = /^[A-Za-z0-9_$.-]+$/;
 var INVALID_REQUEST_RPC_ID = "invalid-request";
 function registerControlRoute(connection, handler, webServer, statusStream) {
-  if (webServer !== void 0 && connection.requestRejection !== void 0) {
+  const usesPeers = "admit" in connection;
+  if (webServer !== void 0 && (usesPeers || connection.requestRejection !== void 0)) {
     const dispose = webServer.register({
       kind: "prefix",
       path: CONTROL_RPC_PREFIX,
-      handler: (req, res) => handleControlRequest(connection, handler, req, res, statusStream)
+      auth: "required",
+      handler: (req, res, peer) => {
+        if (usesPeers && (peer?.principal.kind !== "owner" || peer.signal.aborted)) {
+          return writeText(res, 403, "forbidden");
+        }
+        if (peer) {
+          const disconnect = () => {
+            res.destroy();
+          };
+          peer.signal.addEventListener("abort", disconnect, { once: true });
+          res.once("close", () => peer.signal.removeEventListener("abort", disconnect));
+        }
+        return handleControlRequest(connection, handler, req, res, statusStream, peer?.signal);
+      }
     });
     return async () => {
       statusStream?.close();
       await dispose();
     };
   }
+  if (usesPeers) throw new Error("Remote control requires the DSH WebServer for peer authentication");
   return connection.rpc.handle(CONTROL_RPC_PREFIX, handler, {
     authority: "loopback"
   });
 }
-async function handleControlRequest(connection, handler, req, res, statusStream) {
+async function handleControlRequest(connection, handler, req, res, statusStream, peerSignal) {
   const rejection = connection.requestRejection?.(req);
   if (rejection !== void 0) {
     res.writeHead(rejection);
@@ -16601,7 +16899,8 @@ async function handleControlRequest(connection, handler, req, res, statusStream)
     return;
   }
   try {
-    const result = await handler(endpoint, message.payload, requestSignal(req));
+    const signal = requestSignal(req);
+    const result = await handler(endpoint, message.payload, peerSignal ? AbortSignal.any([signal, peerSignal]) : signal);
     writeJson(res, 200, fullResponse(message.rpcId, result));
   } catch (error) {
     writeText(res, 500, `handler failure: ${String(error)}`);
@@ -16681,7 +16980,7 @@ function harnessSessionGeneration(version) {
   const major = Number(match[1]);
   const minor = Number(match[2]);
   const patch = Number(match[3]);
-  return major === 0 && (minor === 1 && patch >= 5 || minor === 2) ? "v3" : "legacy";
+  return major === 0 && (minor === 1 && patch >= 5 || minor >= 2 && minor <= 4) ? "v3" : "legacy";
 }
 async function readHarnessManifestVersion(manifestPath) {
   try {
@@ -17179,7 +17478,7 @@ function normalizeByteResult(method, response) {
 
 // src/session-format-compat.ts
 function normalizeLegacySessionGatewayValue(endpoint, value) {
-  if (endpoint === "session/page") return normalizePage(value);
+  if (endpoint === "session/page" || endpoint === "session/events") return normalizePage(value);
   if (endpoint === "session/follow") return normalizeFollowFrame(value);
   return value;
 }
@@ -18051,8 +18350,10 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
           return business(await this.answerRemoteEvent(args, signal));
         case "workspace/list": {
           const catalog = await this.refreshCatalog(signal);
+          const workspaces = nativeVisibleWorkspaces(catalog, this.selectedWorkspaceId);
           return business(success({
-            items: nativeVisibleWorkspaces(catalog, this.selectedWorkspaceId).map(nativeWorkspace),
+            items: workspaces.map(nativeWorkspace),
+            environments: workspaces.map(nativeEnvironment),
             archivedSessionIds: catalog.sessions.filter((item) => item.archived).map((item) => item.id),
             // `WorkspaceBaseline` declares this field, and the client reads its length
             // directly: omitting it throws instead of rendering an empty pin list.
@@ -18065,6 +18366,10 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
           return business(await this.renameWorkspace(requestArg(args)));
         case "workspace/delete":
           return business(failure("workspace-read-only", "CodeX virtual Workspaces cannot be deleted."));
+        case "workspace/updateEnvironment":
+          return business(failure("workspace-read-only", "CodeX virtual Workspace environments are read-only."));
+        case "workspace/checkResources":
+          return business(success({ unavailable: [] }));
         case "workspace/insertBefore":
           return business({
             workspaceIds: nativeVisibleWorkspaces(await this.currentCatalog(signal), this.selectedWorkspaceId).map((item) => item.workspaceId)
@@ -18087,6 +18392,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
           return business(await this.forkSession(requestArg(args), signal));
         case "session/history":
           return business(await this.sessionHistory(requestArg(args), signal));
+        case "session/events":
         case "session/page":
           return business(await this.sessionPage(requestArg(args), signal));
         case "session/prompt":
@@ -18096,6 +18402,8 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
         case "session/rename":
           return business(await this.renameSession(requestArg(args), signal));
         case "session/updateQueue":
+          return business(failure("queue-item-not-found", "CodeX does not expose a DSH inbox queue."));
+        case "session/resumeQueue":
           return business(failure("queue-item-not-found", "CodeX does not expose a DSH inbox queue."));
         case "session/attachment":
           return business(await this.attachment(requestArg(args), signal));
@@ -18156,6 +18464,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     if (endpoint === "workspace/follow") return this.workspaceFollow(signal);
     if (endpoint === "session/control") return this.sessionControl(signal);
     if (endpoint === "session/follow") return this.sessionFollow(requestArg(args), signal);
+    if (endpoint === "session/searchStream") return this.searchSessionsStream(requestArg(args), signal);
     if (endpoint === "$events") return this.remoteEvents(signal);
     if (this.localCarrier?.open !== void 0) return this.localCarrier.open(endpoint, payload, signal);
     if (this.hostCarrier !== void 0) return this.hostCarrier.open(endpoint, payload, signal);
@@ -18379,14 +18688,65 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
       hasMore: matches.length > SESSION_SEARCH_RESULT_LIMIT
     });
   }
+  /**
+   * DSH 0.4 replaced the unary session/search endpoint with a stream carrying
+   * ranked matches and a final done frame. CodeX Remote searches its own
+   * catalog, so the frames are produced here instead of delegating to a local
+   * Host that holds no CodeX Sessions.
+   */
+  async searchSessionsStream(request, signal) {
+    const query = requiredString(request.query, "query").trim();
+    if (query.length === 0 || query.length > 500 || query.includes("\0")) {
+      throw Object.assign(new Error("The CodeX Session search query is invalid."), {
+        isDSHRemoteError: true,
+        code: "bad-request",
+        details: {}
+      });
+    }
+    const catalog = await this.currentCatalog(signal);
+    const needle = query.toLocaleLowerCase();
+    const items = catalog.threads.flatMap((thread) => {
+      const session = projectCodexThread(thread);
+      if (session === void 0) return [];
+      const candidates = [
+        { field: "title", value: session.title },
+        { field: "prompt", value: session.preview },
+        { field: "title", value: session.cwd },
+        { field: "title", value: session.nativeId }
+      ];
+      const match = candidates.find((candidate) => candidate.value !== void 0 && candidate.value.length > 0 && candidate.value.toLocaleLowerCase().includes(needle));
+      if (match?.value === void 0) return [];
+      const snippet = truncateCodePoints(match.value, SESSION_SEARCH_SNIPPET_CODE_POINTS);
+      const start = snippet.toLocaleLowerCase().indexOf(needle);
+      return [{
+        sessionId: session.id,
+        ...session.title === void 0 ? {} : { title: session.title },
+        field: match.field,
+        snippet,
+        highlights: start < 0 ? [] : [{ start, end: start + needle.length }]
+      }];
+    });
+    const visible = items.slice(0, SESSION_SEARCH_RESULT_LIMIT);
+    return (async function* () {
+      yield { type: "matches", items: visible };
+      yield {
+        type: "done",
+        hasMore: items.length > SESSION_SEARCH_RESULT_LIMIT,
+        available: true,
+        complete: true
+      };
+    })();
+  }
   async workspaceFollow(signal) {
     const queue = new AsyncValueQueue2(signal);
     this.workspaceStreams.add(queue);
     const catalog = await this.refreshCatalog(signal);
+    const workspaces = nativeVisibleWorkspaces(catalog, this.selectedWorkspaceId);
     queue.push({
       type: "baseline",
       value: {
-        items: nativeVisibleWorkspaces(catalog, this.selectedWorkspaceId).map(nativeWorkspace),
+        items: workspaces.map(nativeWorkspace),
+        environments: workspaces.map(nativeEnvironment),
         archivedSessionIds: catalog.sessions.filter((item) => item.archived).map((item) => item.id),
         // Required by `WorkspaceBaseline`; CodeX virtual Workspaces hold no pins.
         pinnedSessionIds: []
@@ -19116,7 +19476,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
       throughSeq: optionalInteger(request.throughSeq),
       maxMessages: optionalPositiveInteger(request.maxMessages)
     }, signal);
-    return success({ records: page.records, hasMore: page.hasMore });
+    return success({ records: page.records, hasMore: page.hasMore, cursor: page.cursor });
   }
   activeTurnId(threadId) {
     for (const follow of this.follows) if (follow.threadId === threadId && follow.stepOpen) return follow.activeTurnId;
@@ -19386,6 +19746,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
   publishWorkspaceBaseline(catalog) {
     for (const queue of this.workspaceStreams) {
       for (const workspace of nativeVisibleWorkspaces(catalog, this.selectedWorkspaceId)) {
+        queue.push({ type: "environment", environment: nativeEnvironment(workspace) });
         queue.push({ type: "upsert", workspace: nativeWorkspace(workspace) });
       }
       queue.push({ type: "archived", archivedSessionIds: catalog.sessions.filter((item) => item.archived).map((item) => item.id) });
@@ -19996,9 +20357,20 @@ function toolDisplayName(item, type) {
 function fileLocations(item) {
   return array(item.changes).map((value) => string2(record3(value).path)).filter((path) => path !== void 0 && path.length > 0).map((path) => ({ path }));
 }
+function virtualEnvironmentId(workspaceId) {
+  return `codex-environment:${workspaceId}`;
+}
+function nativeEnvironment(view) {
+  return {
+    environmentId: virtualEnvironmentId(view.workspaceId),
+    resources: [{ kind: "dir", path: view.path }],
+    createdAt: view.createdAt,
+    updatedAt: view.updatedAt
+  };
+}
 function nativeWorkspace(view) {
   const { sessionCount: _sessionCount, ...workspace } = view;
-  return workspace;
+  return { ...workspace, defaultEnvironmentId: virtualEnvironmentId(view.workspaceId) };
 }
 function nativeVisibleWorkspaces(catalog, selectedWorkspaceId) {
   return catalog.workspaces.filter((workspace) => workspace.sessionIds.length > 0 || workspace.workspaceId === selectedWorkspaceId);
@@ -20626,9 +20998,6 @@ var TypertGatewaySwitch = class {
       const rc1 = usesRc1Arity(open2);
       this.runtime.openWireStream = (...callArgs) => {
         const endpoint = callArgs[0];
-        if (forwards(endpoint)) {
-          return rc1 ? Reflect.apply(open2, this.runtime, callArgs) : open2.call(this.runtime, endpoint, callArgs[1], callArgs[2]);
-        }
         if (!this.routesToRemote(endpoint)) {
           return rc1 ? Reflect.apply(open2, this.runtime, callArgs) : open2.call(this.runtime, endpoint, callArgs[1], callArgs[2]);
         }
@@ -22252,14 +22621,6 @@ var ClientModeRuntime = class {
     this.fellBackToLocal = false;
     this.remoteReconnectRun += 1;
   }
-  /**
-   * Switch whether this machine accepts control.
-   *
-   * Turning it off takes the Host connection away and tells the Server to refuse a new one, while the
-   * account sign-in, the device identity and the client half stay exactly as they are - so the device
-   * remains signed in and can still control other machines, and turning control back on reconnects
-   * without another sign-in.
-   */
   /** Re-read this device's credentials from disk, so a sign-in is picked up without a restart. */
   reloadCredentials() {
     this.server.reloadCredentials();
@@ -22271,8 +22632,16 @@ var ClientModeRuntime = class {
   }
   /** How this device was authorized, so a DSH sign-out only clears a DeepSeek grant. */
   async authorizationMethod() {
-    return (await this.server.currentAuthorization())?.method;
+    return this.server.storedAuthorizationMethod();
   }
+  /**
+   * Switch whether this machine accepts control.
+   *
+   * Turning it off takes the Host connection away and tells the Server to refuse a new one, while the
+   * account sign-in, the device identity and the client half stay exactly as they are - so the device
+   * remains signed in and can still control other machines, and turning control back on reconnects
+   * without another sign-in.
+   */
   async setHostAuthorization(enabled) {
     if (this.host === void 0) throw new ClientModeError("METHOD_NOT_ALLOWED", "This plugin is not running as a Host.");
     if (!enabled) {
@@ -24227,13 +24596,13 @@ function parseWorkspace(value) {
 }
 
 // src/control-runtime.ts
-import { hostname as hostname2 } from "node:os";
+import { createHash as createHash3 } from "node:crypto";
 import { existsSync as existsSync4 } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 // src/identity-store.ts
 import { existsSync as existsSync2 } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 import { chmod as chmod3, cp, mkdir as mkdir3, open, readFile as readFile4, rm as rm3, stat as stat3, writeFile as writeFile3 } from "node:fs/promises";
 import { homedir as homedir3 } from "node:os";
 import { dirname as dirname4, join as join8 } from "node:path";
@@ -24407,7 +24776,7 @@ var IdentityStore = class {
 };
 function serverStorageDirectory(root, serverUrl, role) {
   const origin = new URL(serverUrl).origin;
-  const scope = createHash("sha256").update(origin).digest("hex").slice(0, 24);
+  const scope = createHash2("sha256").update(origin).digest("hex").slice(0, 24);
   return join8(root, "servers", scope, role);
 }
 async function ensureDeviceDirectory(root, serverUrl) {
@@ -24424,7 +24793,7 @@ async function ensureDeviceDirectory(root, serverUrl) {
   return directory;
 }
 function fingerprint(publicKey) {
-  const compact = createHash("sha256").update(fromBase64Url2(publicKey)).digest("hex").slice(0, 12).toUpperCase();
+  const compact = createHash2("sha256").update(fromBase64Url2(publicKey)).digest("hex").slice(0, 12).toUpperCase();
   return compact.match(/.{1,4}/g).join(" ");
 }
 async function assertPrivateMode2(path) {
@@ -26792,44 +27161,34 @@ function isTerminalThreadStatus(params) {
   return params.status.type !== "active";
 }
 
+// src/remote-web-link.ts
+var REMOTE_WEB_ACCOUNT_PATH = "/app/remote/";
+function remoteWebLoginUrl(serverUrl, key) {
+  const url = new URL(REMOTE_WEB_ACCOUNT_PATH, serverUrl);
+  url.hash = new URLSearchParams({ key }).toString();
+  return url.href;
+}
+async function renderRemoteWebQr(url) {
+  const { default: QRCode } = await import("qrcode");
+  const svg = await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1 });
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 // src/control-runtime.ts
 var PluginControlRuntime = class {
-  constructor(config, identityDirectory, settings, client, host, deepseekSession = void 0) {
+  constructor(config, identityDirectory, settings, client, host, sessionSource) {
     this.config = config;
     this.identityDirectory = identityDirectory;
     this.settings = settings;
     this.client = client;
     this.host = host;
-    this.deepseekSession = deepseekSession;
+    this.sessionSource = sessionSource;
   }
-  /**
-   * The DeepSeek grant whose Server authorization this runtime already completed.
-   *
-   * The client polls this control endpoint while the browser page is open, and
-   * every call used to re-run the authorization: that repeats a platform request
-   * and re-registers the device, which rotates its tokens. The Host connection
-   * using those tokens then fails with AUTH_INVALID, intermittently, right after a
-   * sign-in. Verify once per grant instead.
-   */
-  verifiedDeepSeekToken;
-  verifiedDeepSeekAuthorization;
-  /**
-   * Whether a sign-in the user asked for is in flight.
-   *
-   * Only a sign-in the user started may register this device. DSH's own platform session is not consent on its
-   * own: accepting it without a click silently signed a new device into whichever DeepSeek account DSH happened
-   * to hold, and with account creation enabled on the Server that produced a brand-new *empty* account - the
-   * "new device lands in an empty account" report.
-   *
-   * The grant itself is deliberately not compared against what DSH held when the flow started. The user asked for
-   * this sign-in and completed it in the browser, so the account DSH holds afterwards is the one they authorized;
-   * when the platform hands back the same grant - re-authorizing as the same account does exactly that - refusing
-   * it would only loop the user through the browser again. The cost is that a browser page the user opens and
-   * then abandons also ends in an authorization, with the account DSH already held; they still asked for it, and
-   * the alternative was the silent-consent bug above.
-   *
-   * `undefined` means no sign-in is in flight, which is also the state after a completed authorization.
-   */
+  resolveSessionSource() {
+    return typeof this.sessionSource === "function" ? this.sessionSource() : this.sessionSource;
+  }
+  /** Avoid rotating device tokens on each settings poll. Never retain the platform grant. */
+  verifiedGrant;
   register(connection, webServer) {
     const statusStream = new ControlStatusStream(() => this.streamStatus());
     return registerControlRoute(
@@ -26852,7 +27211,10 @@ var PluginControlRuntime = class {
   async handle(endpoint, payload, signal) {
     try {
       if (endpoint === "settings.development.set") return ok3(await this.setDevelopment(payload));
-      if (endpoint === "settings.get") return ok3(await this.settingsView());
+      if (endpoint === "settings.get") {
+        await this.reconcileWithDeepSeek();
+        return ok3(await this.settingsView());
+      }
       if (endpoint === "settings.configure") return ok3(await this.configure(payload));
       if (endpoint === "settings.server.set") return ok3(await this.setServer(payload));
       if (endpoint === "settings.codex.set") return ok3(await this.setCodex(payload));
@@ -26888,6 +27250,21 @@ var PluginControlRuntime = class {
         if (this.host === void 0) throw new ClientModeError("METHOD_NOT_ALLOWED", "This plugin is not running as a Host.");
         this.host.reconnectHost();
         return ok3(this.hostOnlyStatus());
+      }
+      if (endpoint === "remoteWeb.link") {
+        if (this.host === void 0 || this.host.browserAccessKey === void 0) {
+          throw new ClientModeError("METHOD_NOT_ALLOWED", "This plugin is not running as an authorized Host.");
+        }
+        if (this.config.serverUrl === void 0) {
+          throw new ClientModeError("SETTINGS_UNAVAILABLE", "Configure a Server before opening the browser workspace.");
+        }
+        const value = record5(payload);
+        const key = await this.host.browserAccessKey({ rotate: value.rotate === true });
+        const url = remoteWebLoginUrl(this.config.serverUrl, key);
+        return ok3({
+          url,
+          qrDataUrl: await renderRemoteWebQr(url)
+        });
       }
       if (this.client !== void 0) return this.client.handleControl(endpoint, payload, signal);
       if (endpoint === "status") return ok3(this.hostOnlyStatus());
@@ -26926,7 +27303,7 @@ var PluginControlRuntime = class {
     const next = resolveConfig({ ...current, serverUrl: value.serverUrl });
     const directory = await ensureDeviceDirectory(this.identityDirectory, next.serverUrl);
     const identities = new IdentityStore({ directory });
-    const identity = await identities.loadOrCreate(hostname2());
+    const identity = await identities.loadOrCreate(next.deviceName);
     const registrationCode = typeof value.registrationCode === "string" ? value.registrationCode.trim() : "";
     const hasRegistrationCode = registrationCode !== "";
     const api = hasRegistrationCode ? new HostServerApi(next.serverUrl, new ServerCredentialStore(directory)) : new ClientServerApi(next.serverUrl, new ServerCredentialStore(directory));
@@ -26934,12 +27311,13 @@ var PluginControlRuntime = class {
     if (hasRegistrationCode) {
       authorization = await api.authorizeHostWithCode(identity, registrationCode);
     } else if (value.provider === "deepseek") {
-      if (this.deepseekSession === void 0) {
+      const deepseekSession = this.resolveSessionSource();
+      if (deepseekSession === void 0) {
         throw new ClientModeError("METHOD_NOT_ALLOWED", "DeepSeek account sign-in is unavailable in this profile.");
       }
-      const session = await this.deepseekSession.read();
+      const session = await deepseekSession.read();
       if (session === void 0) {
-        const started = await this.deepseekSession.startSignIn({
+        const started = await deepseekSession.startSignIn({
           callbackOrigin: typeof value.callbackOrigin === "string" ? value.callbackOrigin : "",
           loginSource: value.loginSource === "desktop" ? "desktop" : "web",
           locale: typeof value.locale === "string" ? value.locale : "en",
@@ -26950,12 +27328,13 @@ var PluginControlRuntime = class {
           ...started.authorizeUrl === void 0 ? {} : { authorizeUrl: started.authorizeUrl }
         };
       }
-      if (this.verifiedDeepSeekToken === session.token && this.verifiedDeepSeekAuthorization !== void 0) {
-        authorization = this.verifiedDeepSeekAuthorization;
+      const digest = createHash3("sha256").update(JSON.stringify([api.baseUrl, identity.deviceId, session.token])).digest("hex");
+      const stored = await new ServerCredentialStore(directory).load(api.baseUrl, identity.deviceId);
+      if (this.verifiedGrant?.digest === digest && stored?.authorizationMethod === "deepseek" && stored.refreshTokenExpiresAt > Date.now()) {
+        authorization = this.verifiedGrant.authorization;
       } else {
         authorization = await api.authorizeWithDeepSeek(identity, session.token);
-        this.verifiedDeepSeekToken = session.token;
-        this.verifiedDeepSeekAuthorization = authorization;
+        this.verifiedGrant = { digest, authorization };
       }
     } else {
       if (typeof value.email !== "string" || typeof value.password !== "string") {
@@ -26970,7 +27349,7 @@ var PluginControlRuntime = class {
       try {
         this.host.reconnectHost?.();
       } catch (error) {
-        console.error(`[dsh-remote] reconcile failed ${JSON.stringify({ code: String(error?.code ?? "") })}`);
+        console.error("[dsh-remote] Host reconnect failed", error?.code);
       }
     }
     await this.settings.replace(editableConfig(next));
@@ -27075,9 +27454,9 @@ var PluginControlRuntime = class {
       throw new ClientModeError("SETTINGS_UNAVAILABLE", "DSH user settings are unavailable in this profile.");
     }
     const config = resolveConfig(this.settings.get());
-    this.verifiedDeepSeekToken = void 0;
-    this.verifiedDeepSeekAuthorization = void 0;
+    this.verifiedGrant = void 0;
     if (config.serverUrl !== void 0) {
+      await this.host?.revokeBrowserAccess?.().catch(() => void 0);
       await Promise.all([
         this.client?.clearClientAuthorization(),
         this.host?.clearHostAuthorization()
@@ -27087,11 +27466,12 @@ var PluginControlRuntime = class {
     }
     if (this.client !== void 0) this.client.hasDeepSeekSession = false;
     let deepseekSignedOut = false;
-    if (this.deepseekSession !== void 0) {
+    const deepseekSession = this.resolveSessionSource();
+    if (deepseekSession !== void 0) {
       try {
-        deepseekSignedOut = options.releaseDeepSeek === false ? false : await this.deepseekSession.signOut();
+        deepseekSignedOut = options.releaseDeepSeek === false ? false : await deepseekSession.signOut();
       } catch (error) {
-        console.error(`[dsh-remote] reconcile failed ${JSON.stringify({ code: String(error?.code ?? "") })}`);
+        console.error("[dsh-remote] DeepSeek sign-out failed", error?.code);
         deepseekSignedOut = false;
       }
     }
@@ -27122,8 +27502,7 @@ var PluginControlRuntime = class {
     }
     return this.client === void 0 ? this.hostOnlyStatus() : await this.client.status();
   }
-  /** Consecutive reconciliations without a DSH session: DSH refreshes its grant, so one empty read is not a sign-out. */
-  /** Guards against re-entry through configure(), which reads the settings view back. */
+  /** Prevent concurrent settings polls from starting duplicate exchanges. */
   reconcilingWithDeepSeek = false;
   /** The authorization exchange in flight; a settings poll must not start a second one. */
   deepseekAuthorization;
@@ -27131,27 +27510,29 @@ var PluginControlRuntime = class {
    * Keep this device's Server credentials in step with DSH's DeepSeek session - that session is the credential, and
    * the Server verifies it before issuing this device its own tokens.
    *
-   * Three cases: DSH signed in and this device not authorized -> authorize; DSH signed out and this device authorized
+   * Three cases: DSH signed in and this device not authorized -> authorize; DSH signed out and this device authorized by DeepSeek
    * -> sign out; otherwise nothing. At most one exchange at a time, from the settings poll the panel already makes.
    */
   async reconcileWithDeepSeek() {
-    if (this.deepseekSession === void 0 || this.reconcilingWithDeepSeek) return;
+    if (this.client === void 0 || this.reconcilingWithDeepSeek) return;
+    const deepseekSession = this.resolveSessionSource();
+    if (deepseekSession === void 0) return;
     this.reconcilingWithDeepSeek = true;
     try {
-      const session = await this.deepseekSession.read();
-      if (this.client !== void 0) this.client.hasDeepSeekSession = session !== void 0;
-      const authorized = this.client === void 0 ? false : await this.client.hasServerAuthorization();
-      const authorizationMethod = this.client === void 0 ? void 0 : await this.client.authorizationMethod?.();
+      const session = await deepseekSession.read();
+      this.client.hasDeepSeekSession = session !== void 0;
+      const authorized = await this.client.hasServerAuthorization();
+      const authorizationMethod = session !== void 0 || !authorized ? void 0 : await this.client.authorizationMethod?.();
       if (session === void 0 && authorized && authorizationMethod === "deepseek") {
         await this.logout({ releaseDeepSeek: false });
         return;
       }
       if (session === void 0 || authorized) return;
       if (this.deepseekAuthorization !== void 0) return;
-      if (this.client !== void 0) this.client.authorizingWithDeepSeek = true;
+      this.client.authorizingWithDeepSeek = true;
       this.deepseekAuthorization = (async () => {
         try {
-          await this.configure({ provider: "deepseek", serverUrl: this.config.serverUrl });
+          await this.configure({ provider: "deepseek", serverUrl: this.settings?.get().serverUrl ?? this.config.serverUrl });
         } catch (error) {
           console.error(`[dsh-remote] reconcile failed ${JSON.stringify({ code: String(error?.code ?? "") })}`);
         } finally {
@@ -27163,20 +27544,16 @@ var PluginControlRuntime = class {
       this.reconcilingWithDeepSeek = false;
     }
   }
-  /**
-   * Keeps the reconciliation alive without the panel: DSH can be signed in or out while the card is closed, and the
-   * plugin has to follow. Only local reads - the exchange itself is throttled to one per ten seconds.
-   */
   async settingsView() {
-    await this.reconcileWithDeepSeek();
-    const config = this.settings === void 0 ? editableConfig(this.config) : editableConfig(resolveConfig(this.settings.get()));
-    const associations = await this.associations(config);
+    const resolved = this.settings === void 0 ? this.config : resolveConfig(this.settings.get());
+    const config = editableConfig(resolved);
+    const associations = await this.associations(config, resolved.deviceName);
     const association = associations.host;
     const discovered = discoveredCodexBinary(config.codex?.binary ?? "codex");
     const codexStatus = this.host?.codexStatus?.();
     return {
       config,
-      deviceName: hostname2(),
+      deviceName: resolved.deviceName,
       writable: this.settings !== void 0,
       applies: "restart",
       associations,
@@ -27186,19 +27563,19 @@ var PluginControlRuntime = class {
       ...codexStatus === void 0 ? {} : { codexStatus }
     };
   }
-  async associations(config) {
+  async associations(config, deviceName) {
     if (config.serverUrl === void 0) return {};
-    const association = await this.association(config.serverUrl);
+    const association = await this.association(config.serverUrl, deviceName);
     if (association === void 0) return {};
     return { host: association, client: association };
   }
-  async association(serverUrl) {
+  async association(serverUrl, deviceName) {
     const identities = new IdentityStore({
       directory: await ensureDeviceDirectory(this.identityDirectory, serverUrl)
     });
-    const identity = await identities.loadOrCreate(hostname2());
+    const identity = await identities.loadOrCreate(deviceName);
     const credentials = await new ServerCredentialStore(identities.directory).load(serverUrl, identity.deviceId);
-    if (credentials === void 0) return void 0;
+    if (credentials === void 0 || credentials.refreshTokenExpiresAt <= Date.now()) return void 0;
     const hostStatus = this.host?.hostStatus();
     if (hostStatus?.error !== void 0 && HOST_AUTHORIZATION_ERRORS.has(hostStatus.error)) return void 0;
     return {
@@ -27210,7 +27587,7 @@ var PluginControlRuntime = class {
     return {
       mode: "local",
       available: false,
-      deviceName: hostname2(),
+      deviceName: this.config.deviceName,
       hostAuthorizationAvailable: this.host !== void 0,
       ...this.host === void 0 ? {} : { host: this.host.hostStatus() }
     };
@@ -27233,6 +27610,10 @@ function discoveredCodexBinary(configured) {
 function editableConfig(config) {
   return {
     enabled: config.enabled,
+    // Not shown as an editable field, but part of the profile's fixed identity.
+    // Dropping it on an unrelated settings write silently renamed the device to
+    // the OS hostname the next time the identity store loaded it.
+    deviceName: config.deviceName,
     ...config.serverUrl === void 0 ? {} : { serverUrl: config.serverUrl },
     terminal: config.terminal,
     hostControl: config.hostControl ?? { enabled: true, paused: false },
@@ -27242,11 +27623,13 @@ function editableConfig(config) {
     reconnect: config.reconnect.enabled ? {
       initialDelayMs: config.reconnect.initialDelayMs,
       maxDelayMs: config.reconnect.maxDelayMs,
-      jitter: config.reconnect.jitter
+      jitter: config.reconnect.jitter,
+      replacedRetryMs: config.reconnect.replacedRetryMs
     } : false,
     codex: {
       enabled: config.codex.enabled,
-      binary: config.codex.binary
+      binary: config.codex.binary,
+      showUnprojectedSessions: config.codex.showUnprojectedSessions
     },
     ...config.acp === void 0 ? {} : { acp: { enabled: config.acp.enabled, backends: config.acp.backends } }
   };
@@ -27577,6 +27960,8 @@ var apiMethods = /* @__PURE__ */ new Set([
   "harness.remote.stream.open",
   "harness.remote.stream.close",
   "loopback.call",
+  "remoteWeb.describe",
+  "remoteWeb.call",
   "fileviewer.call",
   "codex.app.call",
   "codex.app.respond",
@@ -27606,7 +27991,7 @@ var HOST_CAPABILITIES = [
   "agent.acp.v1"
 ];
 var RpcRouter = class {
-  constructor(harnessApi, maxPending = 128, logger, fileViewer, harnessRemote, capabilities = () => HOST_CAPABILITIES, codex, acp, loopback) {
+  constructor(harnessApi, maxPending = 128, logger, fileViewer, harnessRemote, capabilities = () => HOST_CAPABILITIES, codex, acp, loopback, remoteWeb) {
     this.harnessApi = harnessApi;
     this.maxPending = maxPending;
     this.logger = logger;
@@ -27616,10 +28001,12 @@ var RpcRouter = class {
     this.codex = codex;
     this.acp = acp;
     this.loopback = loopback;
+    this.remoteWeb = remoteWeb;
   }
   active = 0;
   async closePeerStreams() {
     this.loopback?.closeAll();
+    this.remoteWeb?.closeAll();
     await Promise.all([
       this.harnessApi?.closeAll(),
       this.harnessRemote?.closeAll(),
@@ -27704,6 +28091,15 @@ var RpcRouter = class {
       case "loopback.call": {
         if (this.loopback === void 0) throw new RpcError("FEATURE_NOT_SUPPORTED", "Loopback preview is unavailable on this Host.");
         return this.loopback.call(params);
+      }
+      case "remoteWeb.describe": {
+        if (this.remoteWeb === void 0) throw new RpcError("FEATURE_NOT_SUPPORTED", "The DSH Web UI is not available on this Host.");
+        emptyParamsSchema.parse(params);
+        return this.remoteWeb.describe();
+      }
+      case "remoteWeb.call": {
+        if (this.remoteWeb === void 0) throw new RpcError("FEATURE_NOT_SUPPORTED", "The DSH Web UI is not available on this Host.");
+        return this.remoteWeb.call(params);
       }
       case "fileviewer.call": {
         if (this.fileViewer === void 0) {
@@ -28822,11 +29218,18 @@ var MAX_ACTIVE_STREAMS2 = MAX_ALPHA_STREAMS_PER_CONNECTION;
 var MAX_ACTIVE_TRANSFERS2 = MAX_ACTIVE_TRANSFERS_PER_DIRECTION;
 var INLINE_TRANSFER_RESPONSE_BYTES3 = 2 * 1024 * 1024;
 var STREAM_FRAME_ENVELOPE_BYTES = 4 * 1024;
-var RESPONSE_ENVELOPE_BYTES2 = 8 * 1024;
 var WORKSPACE_FILE_ENDPOINTS = /* @__PURE__ */ new Set(["workspaceFiles/stat", "workspaceFiles/read", "workspaceFiles/readBytes", "workspaceFiles/list"]);
 var WORKSPACE_FILE_READ_ENDPOINTS = /* @__PURE__ */ new Set(["workspaceFiles/stat", "workspaceFiles/read", "workspaceFiles/readBytes", "workspaceFiles/readAll", "workspaceFiles/list"]);
+var WORKSPACE_FILE_LOCATION_ENDPOINTS = /* @__PURE__ */ new Set([
+  "workspaceFiles/stat",
+  "workspaceFiles/read",
+  "workspaceFiles/readBytes",
+  "workspaceFiles/list",
+  "workspaceFiles/search",
+  "workspaceFiles/changes"
+]);
 var MAX_WORKSPACE_READ_BYTES = 4 * 1024 * 1024;
-var REMOTE_HISTORY_CALL_ENDPOINTS = /* @__PURE__ */ new Set(["session/page", "session/history"]);
+var REMOTE_HISTORY_CALL_ENDPOINTS = /* @__PURE__ */ new Set(["session/page", "session/events"]);
 var REMOTE_HISTORY_STREAM_ENDPOINTS = /* @__PURE__ */ new Set(["session/follow"]);
 var MAX_CACHED_HISTORY_PAGES = 64;
 var HARNESS_REMOTE_ALLOWLIST = [
@@ -28864,19 +29267,27 @@ var HARNESS_REMOTE_ALLOWLIST = [
   "session/canOpenWorkspacePath",
   "session/control",
   "session/create",
+  "session/events",
   "session/follow",
   "session/fork",
   "session/list",
   "session/modelCatalog",
+  "session/observeEvent",
+  "session/observeProjections",
+  "session/observeState",
   "session/page",
   "session/prompt",
   "session/projections",
   "session/initializeDefaultModel",
   "session/workspacePathApplications",
   "session/rename",
+  "session/resumeQueue",
   "session/search",
+  "session/searchStream",
   "session/selectModel",
+  "session/state",
   "session/updateQueue",
+  "session/wait",
   "sessionReferenceResolver/candidates",
   "settings/describe",
   "settings/mutate",
@@ -28892,10 +29303,13 @@ var HARNESS_REMOTE_ALLOWLIST = [
   "workspaceFiles/readBytes",
   "workspaceFiles/readAll",
   "workspaceFiles/readRelated",
+  "workspaceFiles/search",
   "workspaceFiles/changes",
   "officeToPdf/render",
   "officeToPdf/generation",
   "workspace/archiveSession",
+  "workspace/archiveAllSessions",
+  "workspace/checkResources",
   "workspace/create",
   "workspace/delete",
   "workspace/follow",
@@ -28905,18 +29319,19 @@ var HARNESS_REMOTE_ALLOWLIST = [
   "workspace/unarchiveSession",
   "workspace/initializeDefault",
   "workspace/pinSession",
-  "workspace/unpinSession"
+  "workspace/unpinSession",
+  "workspace/updateEnvironment"
 ];
 var allowedEndpoints = new Set(HARNESS_REMOTE_ALLOWLIST);
 var HarnessRemoteBridge = class {
-  constructor(gateway, publish, logger, harnessVersion, terminal = new TerminalPolicy(() => false, "", /* @__PURE__ */ new Map()), codexWorkspace, sessionHeaderCwd) {
+  constructor(gateway, publish, logger, harnessVersion, terminal = new TerminalPolicy(() => false, "", /* @__PURE__ */ new Map()), codexWorkspace, workspaceRoot) {
     this.gateway = gateway;
     this.publish = publish;
     this.logger = logger;
     this.harnessVersion = harnessVersion;
     this.terminal = terminal;
     this.codexWorkspace = codexWorkspace;
-    this.sessionHeaderCwd = sessionHeaderCwd;
+    this.workspaceRoot = workspaceRoot;
   }
   streams = /* @__PURE__ */ new Map();
   incomingTransfers = /* @__PURE__ */ new Map();
@@ -28964,9 +29379,9 @@ var HarnessRemoteBridge = class {
     const startedAt = performance.now();
     const signal = AbortSignal.timeout(6e4);
     try {
-      const nativePayload = normalizeWorkspaceRequestPayload(params.endpoint, params.payload, this.harnessVersion);
-      const guardedPayload = this.sessionHeaderCwd !== void 0 && WORKSPACE_FILE_READ_ENDPOINTS.has(params.endpoint) ? await this.assertNativeWorkspaceFileCall(params.endpoint, nativePayload, signal) : nativePayload;
-      const nativeResult = REMOTE_HISTORY_CALL_ENDPOINTS.has(params.endpoint) ? await this.dispatchHistoryPage(params.endpoint, guardedPayload, signal) : params.endpoint === "commands/execute" ? await dispatchCommandForHost(this.gateway, params.payload, signal, this.harnessVersion) : await this.dispatchWorkspaceFile(params.endpoint, guardedPayload, signal);
+      const preparedPayload = await this.normalizeWorkspaceFileCall(params.endpoint, params.payload, signal);
+      const nativePayload = normalizeWorkspaceRequestPayload(params.endpoint, preparedPayload, this.harnessVersion);
+      const nativeResult = REMOTE_HISTORY_CALL_ENDPOINTS.has(params.endpoint) ? await this.dispatchHistoryPage(params.endpoint, nativePayload, signal) : params.endpoint === "commands/execute" ? await dispatchCommandForHost(this.gateway, params.payload, signal, this.harnessVersion) : await this.dispatchWorkspaceFile(params.endpoint, nativePayload, signal);
       const result = params.endpoint === "directoryPicker/list" && needsDirectoryFallback(nativeResult) ? await this.directoryList(params.payload, signal) : nativeResult;
       if (params.endpoint === "workspace/create" && isInvalidWorkspacePath(result)) {
         const recovered = await this.recoverWorkspaceCreate(params.payload, signal);
@@ -29016,32 +29431,18 @@ var HarnessRemoteBridge = class {
    * absolute path, `..`, or symlink must never leave the Session cwd.
    * @param endpoint - allowlisted native workspace read endpoint.
    * @param payload - original endpoint payload.
-   * @param signal - call lifetime.
+   * @param root - canonical root used by the Host's file service.
    * @returns the payload with a canonical, workspace-relative locator.
    */
-  async assertNativeWorkspaceFileCall(endpoint, payload, signal) {
-    const rootPayload = isRecord14(payload) ? payload : {};
-    const args = requestArgs(payload);
-    const sessionId = typeof args.workspaceFileScopeId === "string" ? args.workspaceFileScopeId : typeof args.sessionId === "string" ? args.sessionId : typeof args.agentId === "string" ? args.agentId : void 0;
-    if (sessionId === void 0) {
-      throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace identifier is missing.");
-    }
-    const cwd = this.sessionHeaderCwd?.(sessionId);
-    if (cwd === void 0) throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace is unavailable.");
-    let root;
-    try {
-      root = await realpath2(cwd);
-      if (!(await stat6(root)).isDirectory()) throw new Error("not a directory");
-    } catch {
-      return payload;
-    }
-    signal.throwIfAborted();
+  async assertNativeWorkspaceFileCall(endpoint, payload, root) {
+    const location = workspaceFileLocation(payload);
+    if (!location) throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace locator is missing.");
+    const { args, path } = location;
     const options = isRecord14(args.options) ? args.options : void 0;
     const rawBaseFile = options !== void 0 && "baseFile" in options ? options.baseFile : args.baseFile;
     if (rawBaseFile !== void 0 && typeof rawBaseFile !== "string") {
       throw new RpcError("WORKSPACE_PATH_DENIED", "The requested workspace path is outside the workspace.");
     }
-    const path = typeof args.path === "string" ? args.path : ".";
     if (rawBaseFile !== void 0) {
       const baseCandidate = isAbsolute4(rawBaseFile) ? resolve3(rawBaseFile) : resolve3(root, rawBaseFile);
       await this.verifyWorkspacePathContainment(root, baseCandidate, "workspaceFiles/stat");
@@ -29050,8 +29451,7 @@ var HarnessRemoteBridge = class {
       return payload;
     }
     const safeRel = await this.verifyWorkspacePathContainment(root, path, endpoint);
-    const nextArgs = isRecord14(rootPayload.args) ? { ...rootPayload.args, path: safeRel } : { ...rootPayload, path: safeRel };
-    return isRecord14(rootPayload.args) ? { ...rootPayload, args: nextArgs } : nextArgs;
+    return replaceWorkspaceFilePath(payload, safeRel);
   }
   async verifyWorkspacePathContainment(root, path, endpoint) {
     const candidate = isAbsolute4(path) ? resolve3(path) : resolve3(root, path);
@@ -29253,7 +29653,8 @@ var HarnessRemoteBridge = class {
     const controller = new AbortController();
     this.streams.set(params.streamId, { controller });
     try {
-      const nativePayload = normalizeWorkspaceChangesPayload(params.endpoint, params.payload, this.harnessVersion);
+      const preparedPayload = await this.normalizeWorkspaceFileCall(params.endpoint, params.payload, controller.signal);
+      const nativePayload = normalizeWorkspaceChangesPayload(params.endpoint, preparedPayload, this.harnessVersion);
       if (REMOTE_HISTORY_STREAM_ENDPOINTS.has(params.endpoint)) {
         const opened = await this.openHistoryStream(params, nativePayload, controller.signal);
         void this.pump(params.streamId, opened.source, controller.signal, opened.frame);
@@ -29352,7 +29753,7 @@ var HarnessRemoteBridge = class {
         hasMore: value?.hasMore,
         bytes
       });
-      if (bytes <= MAX_SECURE_MESSAGE_BYTES - RESPONSE_ENVELOPE_BYTES2) {
+      if (bytes <= HISTORY_BUDGET_BYTES) {
         this.rememberHistoryPageSize(key, size);
         return wire;
       }
@@ -29383,6 +29784,80 @@ var HarnessRemoteBridge = class {
     this.historyPageSizes.set(key, size);
   }
   /**
+   * Convert a workspace-file call to the DSH 0.4 shape.
+   *
+   * DSH 0.4 addresses files through `location: { path, hostId? }` with an
+   * absolute local path instead of a Session-relative `path`. Peers from older
+   * Remote releases still send the old shape, so the Host resolves their
+   * relative paths against the Session's local root before dispatch. A modern
+   * payload already carrying an absolute location passes through untouched
+   * apart from the exact fields the generated endpoint declares.
+   * @param endpoint - allowlisted workspace-file endpoint.
+   * @param payload - request payload in either wire shape.
+   * @param signal - call lifetime.
+   * @returns the translated payload, or the original for non-0.4 endpoints.
+   */
+  async normalizeWorkspaceFileCall(endpoint, payload, signal) {
+    if (!isDshV04OrNewer(this.harnessVersion) || !WORKSPACE_FILE_LOCATION_ENDPOINTS.has(endpoint)) return payload;
+    const call = workspaceFileCall(payload);
+    if (call === void 0) return payload;
+    const args = call.args;
+    let location = call.location;
+    if (location === void 0) {
+      if (endpoint === "workspaceFiles/search") {
+        location = { path: await this.absoluteWorkspaceRoot(call.sessionId, signal) };
+      } else if (call.path !== void 0) {
+        location = { path: call.path };
+      } else {
+        return payload;
+      }
+    }
+    const options = isRecord14(args.options) ? args.options : void 0;
+    const rawBaseFile = options !== void 0 && Object.hasOwn(options, "baseFile") ? options.baseFile : args.baseFile;
+    if (rawBaseFile !== void 0 && typeof rawBaseFile !== "string") return payload;
+    let path = location.path;
+    let baseFile;
+    if (endpoint === "workspaceFiles/readBytes" && typeof rawBaseFile === "string" && rawBaseFile.length > 0) {
+      baseFile = isAbsolute4(rawBaseFile) ? rawBaseFile : await this.absoluteWorkspacePath(call.sessionId, rawBaseFile, signal);
+      if (isAbsolute4(path)) {
+        const relativeToBase = relative2(dirname6(baseFile), resolve3(path));
+        if (!isPathOutside(relativeToBase)) path = relativeToBase;
+      }
+    } else if (!isAbsolute4(path)) {
+      if (location.hostId !== void 0) return payload;
+      path = await this.absoluteWorkspacePath(call.sessionId, path, signal);
+    }
+    const nextLocation = { path };
+    if (location.hostId !== void 0) nextLocation.hostId = location.hostId;
+    const wire = {
+      workspaceFileScopeId: call.sessionId,
+      location: nextLocation
+    };
+    if (endpoint === "workspaceFiles/read") {
+      const range = args.range ?? rangeOf(args.options);
+      if (range !== void 0) wire.range = range;
+    } else if (endpoint === "workspaceFiles/readBytes") {
+      const nextOptions = { ...options ?? {} };
+      if (nextOptions.range === void 0 && args.range !== void 0) nextOptions.range = args.range;
+      if (baseFile !== void 0) nextOptions.baseFile = baseFile;
+      wire.options = nextOptions;
+    } else if (endpoint === "workspaceFiles/search") {
+      wire.request = isRecord14(args.request) ? args.request : {};
+    }
+    return { args: wire };
+  }
+  async absoluteWorkspaceRoot(sessionId, signal) {
+    const root = await this.workspaceRoot?.(sessionId, signal);
+    if (root === void 0) throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace is unavailable.");
+    const resolved = await realpath2(root).catch(() => void 0);
+    if (resolved === void 0) throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace directory is unavailable.");
+    return resolved;
+  }
+  async absoluteWorkspacePath(sessionId, path, signal) {
+    if (isAbsolute4(path)) return path;
+    return resolve3(await this.absoluteWorkspaceRoot(sessionId, signal), path);
+  }
+  /**
    * Dispatch a workspace-file call, re-rooting a path written against the Session's current
    * directory onto the header root the Host resolves against.
    *
@@ -29392,36 +29867,44 @@ var HarnessRemoteBridge = class {
    * path misses, the original path is tried so a file created before the change still opens.
    */
   async dispatchWorkspaceFile(endpoint, payload, signal) {
-    if (!WORKSPACE_FILE_ENDPOINTS.has(endpoint) || this.sessionHeaderCwd === void 0) {
+    if (isDshV04OrNewer(this.harnessVersion)) {
+      return this.gateway.dispatch(endpoint, payload, signal);
+    }
+    if (!WORKSPACE_FILE_READ_ENDPOINTS.has(endpoint) || this.workspaceRoot === void 0) {
       return this.gateway.dispatch(endpoint, payload, signal);
     }
     const location = workspaceFileLocation(payload);
-    if (location === void 0) return this.gateway.dispatch(endpoint, payload, signal);
-    const headerCwd = this.sessionHeaderCwd(location.sessionId);
-    if (headerCwd === void 0) return this.gateway.dispatch(endpoint, payload, signal);
-    const liveCwd = await this.sessionWorkingDirectory(location.sessionId, signal);
-    if (liveCwd === void 0) return this.gateway.dispatch(endpoint, payload, signal);
-    const nextPath = rerootWorkspacePath(headerCwd, liveCwd, location.path);
-    if (nextPath === void 0 || nextPath === location.path) return this.gateway.dispatch(endpoint, payload, signal);
-    const rewritten = replaceWorkspaceFilePath(payload, nextPath);
-    if (rewritten === payload) return this.gateway.dispatch(endpoint, payload, signal);
-    const rerooted = await this.gateway.dispatch(endpoint, rewritten, signal);
-    if (!workspaceFileMiss(endpoint, rerooted)) {
-      this.logger?.debug("workspace file path re-rooted", {
-        endpoint,
-        headerCwd,
-        liveCwd,
-        path: location.path,
-        nextPath
-      });
-      return rerooted;
+    if (location === void 0) {
+      if (endpoint === "workspaceFiles/search") return this.gateway.dispatch(endpoint, payload, signal);
+      throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace locator is missing.");
     }
-    this.logger?.debug("workspace file path re-root missed; using the original path", {
-      endpoint,
-      path: location.path,
-      nextPath
-    });
-    return this.gateway.dispatch(endpoint, payload, signal);
+    const cwd = await this.workspaceRoot(location.sessionId, signal);
+    if (!cwd) throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace is unavailable.");
+    const root = await realpath2(cwd).catch(() => void 0);
+    if (!root) throw new RpcError("WORKSPACE_UNAVAILABLE", "The workspace directory is unavailable.");
+    signal.throwIfAborted();
+    const { args } = location;
+    const baseFile = isRecord14(args.options) ? args.options.baseFile : args.baseFile;
+    if (baseFile === void 0 && isPathOutside(relative2(root, resolve3(root, location.path)))) {
+      throw new RpcError("WORKSPACE_PATH_DENIED", "The requested workspace path is outside the workspace.");
+    }
+    if (WORKSPACE_FILE_ENDPOINTS.has(endpoint) && baseFile === void 0) {
+      const live = await this.sessionWorkingDirectory(location.sessionId, signal);
+      const next = live && rerootWorkspacePath(root, live, location.path);
+      if (next && next !== location.path) {
+        const rewritten = replaceWorkspaceFilePath(payload, next);
+        const guarded = await this.assertNativeWorkspaceFileCall(endpoint, rewritten, root).catch((error) => {
+          if (error instanceof RpcError && error.code === "WORKSPACE_PATH_DENIED") return void 0;
+          throw error;
+        });
+        if (guarded !== void 0) {
+          const result = await this.gateway.dispatch(endpoint, guarded, signal);
+          if (!workspaceFileMiss(endpoint, result)) return result;
+        }
+      }
+    }
+    const original = await this.assertNativeWorkspaceFileCall(endpoint, payload, root);
+    return this.gateway.dispatch(endpoint, original, signal);
   }
   /** Read the Session's live working directory from its projections, cached briefly. */
   async sessionWorkingDirectory(sessionId, signal) {
@@ -29556,21 +30039,57 @@ function requestedMaxMessages(payload) {
   const value = historyRequestOf(payload)?.maxMessages;
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : void 0;
 }
-function workspaceFileLocation(payload) {
+function workspaceFileLocationValue(value) {
+  if (!isRecord14(value) || typeof value.path !== "string" || value.path.length === 0) return void 0;
+  if (Object.hasOwn(value, "hostId") && value.hostId !== void 0 && (typeof value.hostId !== "string" || value.hostId.length === 0)) return void 0;
+  return {
+    path: value.path,
+    ...typeof value.hostId === "string" ? { hostId: value.hostId } : {}
+  };
+}
+function workspaceFileCall(payload) {
   if (!isRecord14(payload)) return void 0;
   if (Array.isArray(payload.args)) {
-    if (payload.args.length >= 2 && typeof payload.args[0] === "string" && typeof payload.args[1] === "string") {
-      return { sessionId: payload.args[0], path: payload.args[1] };
-    }
     const first = payload.args[0];
-    if (isRecord14(first)) return workspaceFileLocation(first);
-    return void 0;
+    if (typeof first === "string") {
+      const second = payload.args[1];
+      const third = payload.args[2];
+      if (typeof second === "string") {
+        return { sessionId: first, path: second, args: { options: third } };
+      }
+      if (isRecord14(second)) {
+        const location2 = workspaceFileLocationValue(second);
+        if (location2 !== void 0) {
+          return {
+            sessionId: first,
+            path: location2.path,
+            location: location2,
+            args: isRecord14(third) ? { options: third, request: third } : {}
+          };
+        }
+        return { sessionId: first, args: { request: second } };
+      }
+      return void 0;
+    }
+    if (!isRecord14(first)) return void 0;
+    return workspaceFileCall({ args: first });
   }
   const candidate = isRecord14(payload.args) ? payload.args : isRecord14(payload.request) ? payload.request : payload;
-  const sessionId = [candidate.workspaceFileScopeId, candidate.workspaceFileScope, candidate.sessionId].find((value) => typeof value === "string" && value.length > 0);
-  const path = candidate.path;
-  if (typeof sessionId !== "string" || typeof path !== "string" || path.length === 0) return void 0;
-  return { sessionId, path };
+  const sessionId = [candidate.workspaceFileScopeId, candidate.workspaceFileScope, candidate.sessionId, candidate.agentId].find((value) => typeof value === "string" && value.length > 0);
+  if (typeof sessionId !== "string") return void 0;
+  const location = workspaceFileLocationValue(candidate.location);
+  if (location !== void 0) {
+    return { sessionId, path: location.path, location, args: candidate };
+  }
+  if (typeof candidate.path === "string" && candidate.path.length > 0) {
+    return { sessionId, path: candidate.path, args: candidate };
+  }
+  return { sessionId, args: candidate };
+}
+function workspaceFileLocation(payload) {
+  const call = workspaceFileCall(payload);
+  if (call === void 0 || call.path === void 0) return void 0;
+  return { sessionId: call.sessionId, path: call.path, args: call.args };
 }
 function replaceWorkspaceFilePath(payload, nextPath) {
   if (!isRecord14(payload)) return payload;
@@ -29638,7 +30157,8 @@ var EMPTY_ASYNC_ITERABLE = { async *[Symbol.asyncIterator]() {
 } };
 function normalizeWorkspaceChangesPayload(endpoint, payload, harnessVersion) {
   if (endpoint !== "workspaceFiles/changes" || !requiresWorkspaceChangePath(harnessVersion)) return payload;
-  if (!isRecord14(payload) || !isRecord14(payload.args) || Object.hasOwn(payload.args, "path")) return payload;
+  if (!isRecord14(payload) || !isRecord14(payload.args)) return payload;
+  if (Object.hasOwn(payload.args, "path") || isRecord14(payload.args.location)) return payload;
   return { ...payload, args: { ...payload.args, path: "." } };
 }
 function normalizeWorkspaceRequestPayload(endpoint, payload, harnessVersion) {
@@ -29660,10 +30180,20 @@ function isDshV02OrNewer(version) {
   if (match === null) return false;
   return Number(match[1]) === 0 && Number(match[2]) >= 2;
 }
+function isDshV04OrNewer(version) {
+  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version?.trim() ?? "");
+  if (match === null) return false;
+  return Number(match[1]) === 0 && Number(match[2]) >= 4;
+}
 function requiresWorkspaceChangePath(version) {
   const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version?.trim() ?? "");
   if (match === null) return false;
-  return Number(match[1]) === 0 && (Number(match[2]) === 1 && Number(match[3]) >= 7 || Number(match[2]) === 2);
+  return Number(match[1]) === 0 && (Number(match[2]) === 1 && Number(match[3]) >= 7 || Number(match[2]) >= 2);
+}
+function rangeOf(value) {
+  if (!isRecord14(value)) return void 0;
+  if (value.range !== void 0) return value.range;
+  return value.offset !== void 0 || value.limit !== void 0 ? value : void 0;
 }
 async function dispatchCommandForHost(gateway, payload, signal, harnessVersion) {
   const parsed = commandExecutePayloadSchema.parse(payload);
@@ -29931,7 +30461,7 @@ var CodexWorkspaceBridge = class {
   }
   async fileCall(endpoint, sessionId, args, signal) {
     const root = await this.rootFor(sessionId, signal);
-    const path = typeof args.path === "string" ? args.path : ".";
+    const path = workspaceFilePath(args);
     const target2 = await this.safePath(root, path, endpoint === "workspaceFiles/list");
     try {
       if (endpoint === "workspaceFiles/list") {
@@ -29943,7 +30473,14 @@ var CodexWorkspaceBridge = class {
           if (info2.isSymbolicLink()) continue;
           result.push({ name: entry.name, type: info2.isDirectory() ? "directory" : info2.isFile() ? "file" : "other", ...info2.isFile() ? { size: info2.size } : {} });
         }
-        return { ok: true, value: { path, entries: result, truncated: entries.length > 500 } };
+        return {
+          ok: true,
+          value: {
+            path: relative3(root, target2).replaceAll("\\", "/"),
+            entries: result,
+            truncated: entries.length > 500
+          }
+        };
       }
       const info = await stat7(target2);
       const absolutePath = target2;
@@ -29980,7 +30517,7 @@ var CodexWorkspaceBridge = class {
   }
   async watchChanges(sessionId, args, signal) {
     const root = await this.rootFor(sessionId, signal);
-    const target2 = await this.safePath(root, typeof args.path === "string" ? args.path : ".", true);
+    const target2 = await this.safePath(root, workspaceFilePath(args), true);
     const queue = new AsyncQueue();
     const watcher = watch(target2, { recursive: false });
     const abort = () => {
@@ -30282,6 +30819,11 @@ function argsOf(payload) {
   const value = isRecord15(payload) ? payload : {};
   return isRecord15(value.args) ? value.args : value;
 }
+function workspaceFilePath(args) {
+  const location = isRecord15(args.location) ? args.location : void 0;
+  if (typeof location?.path === "string" && location.path.length > 0) return location.path;
+  return typeof args.path === "string" && args.path.length > 0 ? args.path : ".";
+}
 function isRecord15(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -30309,7 +30851,7 @@ function readLimit(args) {
 
 // src/service.ts
 var HostPluginRuntime = class {
-  constructor(config, identities, apiProxy, logger, localGateway, fileViewerHost, terminalSpawner, sessionSource) {
+  constructor(config, identities, apiProxy, logger, localGateway, fileViewerHost, terminalSpawner, workspaceRoot, remoteWebFactory) {
     this.config = config;
     this.identities = identities;
     this.apiProxy = apiProxy;
@@ -30317,7 +30859,8 @@ var HostPluginRuntime = class {
     this.localGateway = localGateway;
     this.fileViewerHost = fileViewerHost;
     this.terminalSpawner = terminalSpawner;
-    this.sessionSource = sessionSource;
+    this.workspaceRoot = workspaceRoot;
+    this.remoteWebFactory = remoteWebFactory;
     this.terminalEnabled = config.terminal.enabled;
     this.loopbackPorts = [...config.loopback.ports];
     this.paused = config.hostControl?.paused === true;
@@ -30343,7 +30886,7 @@ var HostPluginRuntime = class {
           this.codexWorkspaceState,
           this.terminalSpawner
         ),
-        this.sessionSource === void 0 ? void 0 : (sessionId) => this.sessionSource?.()?.get?.(sessionId)?.header?.cwd
+        this.workspaceRoot
       ) : void 0;
       const fileViewer = new RemoteFileViewerBridge(
         () => this.fileViewerHost?.(),
@@ -30365,7 +30908,8 @@ var HostPluginRuntime = class {
         codex,
         acp,
         // Handles and their lifetime belong to this connection; only policy is shared.
-        this.createLoopbackHost()
+        this.createLoopbackHost(),
+        this.remoteWebFactory?.()
       );
     }, this.logger);
     if (config.serverUrl !== void 0) {
@@ -30462,6 +31006,17 @@ var HostPluginRuntime = class {
   }
   async hasStoredAuthorization() {
     return this.serverApi?.hasStoredAuthorization() ?? false;
+  }
+  /** Return the Host-local browser workspace key after registering its digest. */
+  async browserAccessKey(options = {}) {
+    if (this.serverApi === void 0) {
+      throw new RpcError("METHOD_NOT_ALLOWED", "This Host is not configured for a Remote Server.");
+    }
+    return this.serverApi.browserAccessKey(options);
+  }
+  /** Revoke every browser session opened from this Host. */
+  async revokeBrowserAccess() {
+    await this.serverApi?.revokeBrowserAccess();
   }
   listConnectedClients() {
     return this.connections.connectedPeers().map((peer) => {
@@ -30771,9 +31326,216 @@ function isPlainRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// src/remote-web-host.ts
+import { request as httpRequest2 } from "node:http";
+import { request as httpsRequest2 } from "node:https";
+var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
+var MAX_DSH_WEB_CONNECTIONS = 64;
+function debug(event, fields = {}) {
+  if (process.env.DSH_REMOTE_WEB_DEBUG !== "1") return;
+  console.error("[dsh-remote-web]", event, JSON.stringify(fields));
+}
+function authorityOf2(host, port) {
+  const literal = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+  return `${literal}:${port}`;
+}
+function resolveDshWebTarget(server) {
+  if (server === void 0 || !Number.isInteger(server.port) || server.port < 1 || server.port > 65535) return void 0;
+  const protocol = server.protocol === "https:" ? "https:" : server.protocol === "http:" || server.protocol === void 0 ? "http:" : void 0;
+  if (protocol === void 0) return void 0;
+  const rawHost = server.host?.trim();
+  if (rawHost === void 0 || rawHost === "" || /[\\/\s?#@]/u.test(rawHost)) return void 0;
+  return { port: server.port, host: rawHost, protocol, authority: authorityOf2(rawHost, server.port) };
+}
+var DshWebRemote = class {
+  constructor(environment) {
+    this.environment = environment;
+  }
+  loopback;
+  loopbackKey;
+  cookie;
+  target;
+  disposed = false;
+  optionsForTarget = (target2) => ({
+    host: target2.host,
+    protocol: target2.protocol,
+    // A local DSH Web listener may use a self-signed loopback certificate; the
+    // Server's Noise-authenticated channel, not this hop, is the trust boundary.
+    rejectUnauthorized: !LOOPBACK_HOSTS.has(target2.host),
+    maxConnections: MAX_DSH_WEB_CONNECTIONS,
+    // DSH's native stream mux frames can exceed the preview defaults.
+    maxWsPayload: 2 * 1024 * 1024,
+    maxWsQueueBytes: 8 * 1024 * 1024
+  });
+  /** Report whether the current Host can serve its DSH Web UI. Never returns credentials. */
+  async describe() {
+    const resolved = this.resolveTarget();
+    if (resolved === void 0) return { available: false, reason: "web-server-unavailable" };
+    if (this.cookie?.target.authority === resolved.authority || this.launchToken(resolved) !== void 0) {
+      return { available: true, port: resolved.port };
+    }
+    return { available: false, reason: "token-unavailable" };
+  }
+  async call(input2) {
+    if (this.disposed) throw new RpcError("TRANSPORT_CLOSED", "Remote Web connection closed.");
+    const value = loopbackRequestSchema.parse(input2);
+    if (value.op === "close") return this.loopback?.call(value) ?? { closed: true };
+    if (value.op === "describe") {
+      const resolved = this.resolveTarget();
+      return { ports: resolved === void 0 ? [] : [resolved.port] };
+    }
+    if (value.op === "http.open" || value.op === "ws.open") {
+      const target2 = this.requireTarget(value.port);
+      const cookie = await this.ensureCookie(target2);
+      const transformed = {
+        ...value,
+        headers: requestHeaders(value.headers, target2, cookie)
+      };
+      const result2 = await this.ensureLoopback(target2).call(transformed);
+      if (value.op === "http.open") return stripResponseCookies(result2);
+      debug("ws.open", { port: target2.port, path: value.path });
+      return result2;
+    }
+    if (this.loopback === void 0) throw new RpcError("LOOPBACK_CLOSED", "Remote Web request closed; reload the page.");
+    const result = await this.loopback.call(value);
+    if (value.op === "http.head") return stripResponseCookies(result);
+    if (value.op === "ws.send") debug("ws.send", { binary: value.binary, bytes: value.data.length });
+    if (value.op === "ws.read") {
+      const record7 = result;
+      debug("ws.read", { messages: record7?.messages?.length ?? 0, closed: record7?.closed === true });
+    }
+    return result;
+  }
+  closeAll() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.loopback?.closeAll();
+    this.loopback = void 0;
+    this.loopbackKey = void 0;
+    this.cookie = void 0;
+    this.target = void 0;
+  }
+  resolveTarget() {
+    this.target = resolveDshWebTarget(this.environment.webServer());
+    return this.target;
+  }
+  requireTarget(port) {
+    const target2 = this.resolveTarget();
+    if (target2 === void 0 || target2.port !== port) {
+      throw new RpcError("LOOPBACK_PORT_DENIED", "The DSH Web UI is not available on this Host.");
+    }
+    return target2;
+  }
+  ensureLoopback(target2) {
+    const key = `${target2.protocol}//${target2.authority}`;
+    if (this.loopback !== void 0 && this.loopbackKey === key) return this.loopback;
+    this.loopback?.closeAll();
+    const loopback = new LoopbackHost(() => [target2.port], () => {
+      if (this.loopback === loopback) this.loopback = void 0;
+    }, this.optionsForTarget(target2));
+    this.loopback = loopback;
+    this.loopbackKey = key;
+    return loopback;
+  }
+  /** Find the token in the entry DSH publishes for this WebServer. */
+  launchToken(target2) {
+    const webServer = this.environment.webServer();
+    if (webServer === void 0) return void 0;
+    const base = this.environment.webApp()?.getAdvertisedUrl() ?? `${target2.protocol}//${target2.authority}/`;
+    let entries;
+    try {
+      entries = this.environment.entryUrls(webServer, base);
+    } catch {
+      return void 0;
+    }
+    for (const entry of entries) {
+      try {
+        const url = new URL(entry.url);
+        if (url.searchParams.getAll("token").length !== 1) continue;
+        const token = url.searchParams.get("token");
+        if (token !== null && token !== "") return token;
+      } catch {
+      }
+    }
+    return void 0;
+  }
+  async ensureCookie(target2) {
+    if (this.cookie?.target.authority === target2.authority && this.cookie.target.protocol === target2.protocol) {
+      return this.cookie.value;
+    }
+    const token = this.launchToken(target2);
+    if (token === void 0) throw new RpcError("HARNESS_UNAVAILABLE", "The DSH Web UI is not available on this Host.");
+    const cookie = await this.exchangeToken(target2, token);
+    this.cookie = { target: target2, value: cookie };
+    return cookie;
+  }
+  exchangeToken(target2, token) {
+    return new Promise((resolve5, reject) => {
+      const path = `/?token=${encodeURIComponent(token)}`;
+      const requestFn = target2.protocol === "https:" ? httpsRequest2 : httpRequest2;
+      const request = requestFn({
+        hostname: target2.host,
+        port: target2.port,
+        method: "GET",
+        path,
+        headers: {
+          host: target2.authority,
+          accept: "text/html",
+          "accept-encoding": "identity",
+          connection: "close"
+        },
+        ...target2.protocol === "https:" ? { rejectUnauthorized: !LOOPBACK_HOSTS.has(target2.host) } : {}
+      }, (response) => {
+        const headers = response.headers;
+        const rawCookie = headers["set-cookie"];
+        response.resume();
+        if (response.statusCode !== 303 && response.statusCode !== 200) {
+          reject(new Error(`DSH Web token exchange answered HTTP ${String(response.statusCode ?? "unknown")}.`));
+          return;
+        }
+        const cookies = (Array.isArray(rawCookie) ? rawCookie : rawCookie === void 0 ? [] : [rawCookie]).filter((value) => !/;\s*max-age=0(?:\s*;|$)/i.test(value)).map((value) => value.split(";", 1)[0]).filter((value) => value !== void 0 && value.includes("="));
+        if (cookies.length === 0) {
+          reject(new Error("DSH Web token exchange did not issue a browser cookie."));
+          return;
+        }
+        resolve5(cookies.join("; "));
+      });
+      request.setTimeout(15e3, () => {
+        request.destroy(new Error("DSH Web token exchange timed out."));
+      });
+      request.on("error", reject);
+      request.end();
+    });
+  }
+};
+function requestHeaders(headers, target2, cookie) {
+  const omitted = /* @__PURE__ */ new Set(["cookie", "authorization", "origin", "referer", "accept-encoding", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-user"]);
+  const origin = `${target2.protocol}//${target2.authority}`;
+  return [
+    ...headers.filter(([name2]) => !omitted.has(name2.toLowerCase())),
+    ["cookie", cookie],
+    ["origin", origin],
+    ["referer", `${origin}/`],
+    ["accept-encoding", "identity"],
+    ["sec-fetch-site", "same-origin"]
+  ];
+}
+function stripResponseCookies(result) {
+  if (typeof result !== "object" || result === null) return result;
+  const headers = result.headers;
+  if (!Array.isArray(headers)) return result;
+  return {
+    ...result,
+    headers: headers.filter((entry) => !(Array.isArray(entry) && typeof entry[0] === "string" && entry[0].toLowerCase() === "set-cookie"))
+  };
+}
+function isDshWebServerSurface(value) {
+  return typeof value === "object" && value !== null && (typeof value.port === "number" || value.port === void 0);
+}
+
 // src/cli.ts
 import { stat as stat8 } from "node:fs/promises";
-import { hostname as hostname3 } from "node:os";
+import { hostname as hostname2 } from "node:os";
 import { join as join12 } from "node:path";
 var QR_POLL_INTERVAL_MS = 2e3;
 var TERMINAL_QR_MARGIN = 4;
@@ -30871,7 +31633,7 @@ Run "ds-harness-remote login" or use "/remote login" in dsh-TUI.
     return 0;
   }
   const identities = runtime.createIdentityStore({ directory, env: runtime.env });
-  const identity = await identities.loadOrCreate(hostname3());
+  const identity = await identities.loadOrCreate(hostname2());
   const store = new ServerCredentialStore(directory);
   const stored = await store.load(serverUrl, identity.deviceId);
   lines.push(`Device: ${identity.name} (${identity.deviceId})`);
@@ -30911,7 +31673,7 @@ async function logout(args, runtime) {
     write(runtime.stdout, "This Host is already logged out.\n");
     return 0;
   }
-  const deviceName = hostname3();
+  const deviceName = hostname2();
   const identities = runtime.createIdentityStore({ directory, env: runtime.env });
   await identities.loadOrCreate(deviceName);
   await new ServerCredentialStore(directory).clear();
@@ -30922,7 +31684,7 @@ async function hostContext(runtime) {
   const serverUrl = selectedServer();
   const root = new IdentityStore({ env: runtime.env }).directory;
   const directory = serverStorageDirectory(root, serverUrl, "host");
-  const deviceName = hostname3();
+  const deviceName = hostname2();
   const identities = runtime.createIdentityStore({ directory, env: runtime.env });
   const identity = await identities.loadOrCreate(deviceName);
   const api = runtime.createHostApi(serverUrl, new ServerCredentialStore(directory));
@@ -30991,6 +31753,7 @@ function alternativeProviderHint(provider) {
 }
 function authorizationLabel(method) {
   if (method === "host_registration_code") return "Host registration code";
+  if (method === "deepseek") return "DeepSeek account";
   if (method === "owned_device") return "owned device";
   return "account";
 }
@@ -31463,6 +32226,33 @@ function decodeBase642(value) {
 }
 
 // src/index.ts
+function resolveDeepSeekSession(ctx) {
+  const deepseekAccount = ctx.get("deepseekAccount");
+  if (deepseekAccount === void 0) return void 0;
+  return {
+    read: async () => {
+      const session = await deepseekAccount.getPlatformSession();
+      return session === null || session.token.length === 0 ? void 0 : { token: session.token };
+    },
+    startSignIn: async (request) => {
+      const view = await deepseekAccount.startSignIn({
+        version: PLUGIN_VERSION,
+        locale: request.locale,
+        timezoneOffsetSeconds: request.timezoneOffsetSeconds
+      }, request.callbackOrigin, request.loginSource);
+      const authorizeUrl = view?.attempt?.authorizeUrl;
+      return typeof authorizeUrl === "string" && authorizeUrl.length > 0 ? { authorizeUrl } : {};
+    },
+    signOut: async () => {
+      await deepseekAccount.signOut({
+        version: PLUGIN_VERSION,
+        locale: hostLocale(),
+        timezoneOffsetSeconds: -(/* @__PURE__ */ new Date()).getTimezoneOffset() * 60
+      });
+      return await deepseekAccount.getPlatformSession() === null;
+    }
+  };
+}
 function hostLocale() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().locale || "en";
@@ -31519,7 +32309,7 @@ function apply(ctx, entry = void 0) {
   if (tuiCommandsAvailable) {
     ctx.inject(["settings", "typertGateway"], activateWhenCarrierReady);
   } else {
-    ctx.inject(["settings", "connection", "typertGateway"], activateWhenCarrierReady);
+    ctx.inject(["settings", "connection", "webServer", "typertGateway"], activateWhenCarrierReady);
   }
 }
 async function activate(ctx, readConfig, entryId, tuiBinding) {
@@ -31571,31 +32361,36 @@ async function activate(ctx, readConfig, entryId, tuiBinding) {
   const nativeTypertGateway = ctx.get("typertGateway");
   const localTypertGateway = new TypertGatewaySwitch(nativeTypertGateway, { peer: peerFor }).local();
   const subprocess = ctx.get("subprocess", false);
-  const sessionSource = () => ctx.get("sessions", false);
-  const deepseekAccount = ctx.get("deepseekAccount", false);
-  const deepseekSession = deepseekAccount === void 0 ? void 0 : {
-    read: async () => {
-      const session = await deepseekAccount.getPlatformSession();
-      return session === null || session.token.length === 0 ? void 0 : { token: session.token };
-    },
-    startSignIn: async (request) => {
-      const view = await deepseekAccount.startSignIn({
-        version: PLUGIN_VERSION,
-        locale: request.locale,
-        timezoneOffsetSeconds: request.timezoneOffsetSeconds
-      }, request.callbackOrigin, request.loginSource);
-      const authorizeUrl = view?.attempt?.authorizeUrl;
-      return typeof authorizeUrl === "string" && authorizeUrl.length > 0 ? { authorizeUrl } : {};
-    },
-    signOut: async () => {
-      await deepseekAccount.signOut({
-        version: PLUGIN_VERSION,
-        locale: hostLocale(),
-        timezoneOffsetSeconds: -(/* @__PURE__ */ new Date()).getTimezoneOffset() * 60
-      });
-      return await deepseekAccount.getPlatformSession() === null;
+  const workspaceRoot = async (sessionId, signal) => {
+    const files = ctx.get("workspaceFiles", false);
+    if (files?.scopeOf) {
+      const scope = await files.scopeOf(sessionId, signal);
+      if (scope === void 0) return void 0;
+      if (typeof scope.workspaceRoot === "string") return scope.workspaceRoot;
+      return scope.roots?.find((root) => root.host?.kind === "local" && typeof root.rootDir === "string")?.rootDir;
     }
+    const sessions = ctx.get("sessions", false);
+    return sessions?.get?.(sessionId)?.header?.cwd;
   };
+  const readDshWebServer = () => {
+    const service = ctx.get("webServer", false);
+    return isDshWebServerSurface(service) ? service : void 0;
+  };
+  const readDshWebApp = () => {
+    const service = ctx.get("webApp", false);
+    return service !== void 0 && typeof service.getAdvertisedUrl === "function" ? service : void 0;
+  };
+  const emitDshWebEntries = (webServer2, baseUrl) => {
+    const entries = [];
+    const emit = ctx.emit.bind(ctx);
+    emit(webServer2, "webserver/entry-url", baseUrl, entries);
+    return entries;
+  };
+  const remoteWebFactory = () => new DshWebRemote({
+    webServer: readDshWebServer,
+    webApp: readDshWebApp,
+    entryUrls: emitDshWebEntries
+  });
   const runtime = new HostPluginRuntime(
     config,
     hostIdentities,
@@ -31604,7 +32399,8 @@ async function activate(ctx, readConfig, entryId, tuiBinding) {
     localTypertGateway,
     () => ctx.get("fileViewerHost"),
     subprocess === void 0 ? void 0 : subprocessTerminalSpawner(subprocess),
-    sessionSource
+    workspaceRoot,
+    remoteWebFactory
   );
   let clientRuntime;
   const hostControl = runtime;
@@ -31624,7 +32420,14 @@ async function activate(ctx, readConfig, entryId, tuiBinding) {
       peerFor
     );
   }
-  const controlRuntime = connection === void 0 ? void 0 : new PluginControlRuntime(config, defaultIdentityDirectory, settingsBinding, clientRuntime, hostControl, deepseekSession);
+  const controlRuntime = connection === void 0 ? void 0 : new PluginControlRuntime(
+    config,
+    defaultIdentityDirectory,
+    settingsBinding,
+    clientRuntime,
+    hostControl,
+    () => resolveDeepSeekSession(ctx)
+  );
   ctx.provide("dshRemote", runtime);
   if (clientRuntime !== void 0) ctx.provide("dshRemoteClient", clientRuntime);
   const tuiTarget = { runtime, config };
@@ -31826,4 +32629,3 @@ export {
 @noble/ciphers/utils.js:
   (*! noble-ciphers - MIT License (c) 2023 Paul Miller (paulmillr.com) *)
 */
-//# sourceMappingURL=index.js.tmp.map

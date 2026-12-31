@@ -13,10 +13,10 @@ description: 当任务要求"改这个 App 自己"（改 DSH/壳的行为、改�
 
 | 项 | 值 |
 |---|---|
-| 本仓库（fork，remote `blue-soda`） | `https://github.com/blue-soda/deepseek-harness-android-app` |
+| 本仓库（当前 remote `origin`） | `https://github.com/blue-soda/deepseek-harness-android-app` |
 | **默认分支** | **`master`**（已设为仓库默认分支） |
-| ⚠ 废弃分支 | `main` —— 是**分叉的旧树**（落后 master 155 个提交，**没有** `android-app/community.jks`、`android-app/variants.sh`、顶层 `tools/`）。看到这些文件缺失 = 你取错分支了，**回 `master`**，不要去猜"密钥不在仓库" |
-| 上游仓库（remote `origin`） | `https://github.com/woaiys3/deepseek-harness-android-app` |
+| ⚠ 废弃分支 | `main` —— 是**历史分叉树**，长期落后 `master`（提交差以 `git rev-list --count origin/main..origin/master` 为准，**没有** `android-app/community.jks`、`android-app/variants.sh`、顶层 `tools/`）。看到这些文件缺失 = 你取错分支了，**回 `master`**，不要去猜"密钥不在仓库" |
+| 上游项目（历史上游，不是构建来源） | `https://github.com/woaiys3/deepseek-harness-android-app` |
 | **社区签名密钥** | `android-app/community.jks` —— **已入库，公开密钥** |
 | · store 密码 / alias / key 密码 | `dsh-community` / `community` / `dsh-community` |
 | · 证书 SHA-256 | `18:C9:7C:04:0B:B7:AB:30:15:60:63:41:E8:99:05:9B:4C:9D:05:25:3E:2D:E4:1B:4F:A5:D0:E4:B4:10:A8:E3` |
@@ -181,10 +181,8 @@ ls "$P/dshhome" >/dev/null 2>&1 && echo "payload 在位 ✓"
 
 - **能做**：引擎以应用 uid 运行，对 `<filesDir>/payload/dshroot/**` 有写权限，改完重启引擎即生效
   （热生效，无需重装）。**不要**把这件事说成"做不到"。
-- **不持久**：白名单文件（`FORCE_OVERWRITE_PREFIXES`，约 14 项，恰好是项目自己打过补丁的文件）
-  每次同步都被覆盖；其余文件在**内核版本变化 / `.complete` 丢失 / 用户点「重新解压」**时被全量重写。
-- **要持久**：走仓库的补丁机制 —— 改 `dsh-patches/overlay/`、`sh dsh-patches/apply.sh`、
-  并把该文件加进 `FORCE_OVERWRITE_PREFIXES`，然后**重新打包 APK**，这样它随包下发、升级也保留。
+- **不持久**：应用更新可能覆盖本地修改。内核版本变化、校验标记缺失或重新解压时会更新整棵内核树。
+- **要持久**：按 `dsh-patches/README.md` 维护 `changes/*.patch` 与 `upstream.json`（新增文件放入 overlay），重新构建并验证 APK 后再安装。构建脚本会生成升级覆盖路径。
 - 运行期"临时验证"用直接改文件是完全可以的，只要知道它会在下次同步时消失。
 
 ## 3.9 平台环境陷阱（与 DSH/本仓库无关，但会咬人）
@@ -211,7 +209,8 @@ ls "$P/dshhome" >/dev/null 2>&1 && echo "payload 在位 ✓"
 
 ## 5. 想查证时的入口
 
-- 端口与变体：`android-app/variants.sh`、`docs/legacy/dev-guide-2026-09.md`（端口一览）
-- 定制存活面：`docs/legacy/dev-guide-2026-09.md`（"定制面：哪些改动能活下来"）
+- 端口与变体：`android-app/variants.sh`、`docs/OPS.md`（端口一览）、`docs/STRUCTURE.md`
+- 定制存活面：`docs/DEVELOPMENT.md`、`docs/OPS.md`（历史笔记 `docs/legacy/dev-guide-2026-09.md` 仅供参考）
 - 构建：`docs/BUILD.md`
+- 测试：`docs/TESTING.md`
 - 内核补丁：`dsh-patches/README.md`

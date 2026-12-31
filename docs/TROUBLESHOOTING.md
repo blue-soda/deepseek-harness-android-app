@@ -54,6 +54,7 @@ adb shell "toybox nc -z -w 5 api.deepseek.com 443 && echo NET_OK || echo NET_FAI
 | 悬浮窗在 App 内不隐藏 | 前台判定只认 `IMPORTANCE_FOREGROUND(100)`，实际常是 `VISIBLE(200)` | 判据改 `importance <= IMPORTANCE_VISIBLE` |
 | 悬浮窗“消失” | 窗口被 `removeView` 后没补挂 / `GONE` 视图被测量成 0 | 窗口常驻 + 丢失补挂；不要根据布局前的 `getWidth()` 判断尺寸 |
 | 首次安装报 `DRIFT 别名缺失 162/163` | 首次解压时个别 soname 别名瞬时失败 | 完整性校验里自愈：重跑 `applyLinks` 再复算 |
+| 覆盖升级后完整性报 `DRIFT 体积异常偏大` | 旧版 runtime 留下的文件不在新 payload 清单里 | `internal-patch` 解压后按 payload 名单清理 runtime 孤儿（豁免 `etc/cacert.pem`、`etc/gitconfig` 与 LINKS 别名）；真机升级已复测 `files=981/981` |
 | 虚拟屏预览窗闪烁 | 一次探测失败就收窗 | 连续 2 次未运行才收 |
 | `contenteditable` 写不进字 | WebView 不实现 `ACTION_SET_TEXT`/`ACTION_PASTE` | 有特权用 `input keyevent 279`（先 tap 聚焦）；无特权只能用户手输 |
 | 登录弹 `about:blank` | `window.open('about:blank')` 被 shim 接管并返回 `null` | 占位窗口返回代理对象，`location.replace` 直接交系统浏览器 |
@@ -64,6 +65,13 @@ adb shell "toybox nc -z -w 5 api.deepseek.com 443 && echo NET_OK || echo NET_FAI
 ```bash
 adb shell dumpsys package com.deepseek.harness.community | grep versionName
 adb logcat -d -s DeepSeekHarness | tail -50
-adb shell "su 0 cat /data/user/0/com.deepseek.harness.community/files/integrity.txt"
+adb shell "su 0 cat /data/user/0/com.deepseek.harness.community/files/payload-integrity.txt"
 adb shell "su 0 tail -50 /data/user/0/com.deepseek.harness.community/files/dsh-web.log"
 ```
+
+## 0.4.0 候选版启动排查
+
+- 端口已监听但启动画面持续等待时，检查无令牌 GET / 的 401 配对页及 `MainActivity.isDshEngine`。不要将任意 401 或重定向当成成功。
+- `connection: RPC channels require a WebServer` 伴随 remote/status 返回 405 时，内置 remote 或插件管理页安装的 `@blue-soda/dsh-remote` 缺了 Android 的 `webServer` 注入。App 启动时会用 `MainActivity.patchInstalledRemotePlugin` 自动补；仍出现就检查 `dshhome/logs/plugins.log` 与插件版本。未登录时的 ACCOUNT_AUTH_REQUIRED 是另一种情况。
+- 同一进程重复解压和 EADDRINUSE 往往与 Activity 重建同时出现。检查启动任务是否串行执行、运行时清单字节数和 Node 文件大小。若已损坏，先在控制台重新解压再重启。
+- 模拟器重启后缺少 libicudata.so.79 时重新运行补库脚本。临时挂载不会跨启动保留。

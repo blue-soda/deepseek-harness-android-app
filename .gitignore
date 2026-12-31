@@ -25,3 +25,6 @@ payload.zip
 # 构建产物 sidecar（每次构建重新生成）
 android-app/DeepSeekHarness-*.apk.sha256
 android-app/DeepSeekHarness-*.apk.build-info.txt
+
+/android-app/kernel/node_modules/
+/tools/boot-prof/

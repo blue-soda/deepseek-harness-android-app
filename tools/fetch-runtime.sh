@@ -41,7 +41,7 @@ if [ -n "$ARCHIVE" ]; then
   [ -f "$ARCHIVE" ] || { echo "!! 找不到本地运行时归档：$ARCHIVE" >&2; exit 1; }
   echo "   使用本地归档：$ARCHIVE"
 else
-  CACHE="$REPO/.cache"
+  CACHE="${DSH_BUILD_CACHE:-$REPO/.cache}"
   mkdir -p "$CACHE"
   ARCHIVE="$CACHE/$RUNTIME_ASSET"
   GOT=""

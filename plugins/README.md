@@ -1,72 +1,47 @@
-# plugins/ —— 手机端自定义 DSH 工具插件
+# plugins/ —— 手机端 Android 工具插件
 
-本项目给 DeepSeek Harness 增加的两个 Android 专属能力插件，**全部通过 Shizuku 特权通道执行**（免 Root）。
+本目录是 5 个 Android 工具插件在**本仓库的事实标准源码**。它们不是 DSH 官方内核包；构建时由 `dsh-patches/apply.mjs` 复制进内核树并登记到 `@deepseek-ai/dsh` 的依赖里。历史来源及与上游项目的核对见 [HISTORY.md](HISTORY.md)。
 
-| 插件 | 包名 | 能力 |
-|---|---|---|
-| `dsh-tool-shizuku` | `@deepseek-ai/dsh-tool-shizuku` | **特权 shell**：任意系统命令（`pm` / `am` / `settings` / `dumpsys` / `input` / `screencap`…），异步执行 + 环境消毒 + dex 只读自愈 |
-| `dsh-tool-android` | `@deepseek-ai/dsh-tool-android` | **结构化系统操作**：包管理（安装/卸载/清数据/授权）、应用管理（启动/强制停止）、系统设置读写、截图、模拟输入（点击/滑动/文本/按键） |
+## 插件清单
 
-> 有了这两个插件，AI 不再只是"聊天"，而是能**真正操作你的手机**——这也是本项目和纯聊天 App 的核心区别。
+| 插件 | 工具数 | 能力 | 前提 |
+|---|---:|---|---|
+| `dsh-tool-android` | 10 | 应用列表/启动、通知、系统设置、剪贴板、打开 Intent/URL、APK 信息等 | 基础权限；部分操作需要 Shizuku 或 root |
+| `dsh-tool-accessibility` | 15 | 读屏、截图、找文字、点击/输入/滚动/手势、状态查询 | 无障碍服务 |
+| `dsh-tool-browser` | 10 | 内置浏览器的结构化 DOM 快照、查找、点击、输入、导航、标签页 | App 内浏览器宿主 |
+| `dsh-tool-shizuku` | 1 | 特权 shell（`pm`/`am`/`settings`/`input` 等） | Shizuku 或 root |
+| `dsh-tool-vscreen` | 8 | 虚拟屏创建/启动/截图/点击/滑动/按键/关闭 | 无障碍服务 + Shizuku 或 root |
+
+合计 **44** 个工具。无特权通道时，部分工具会按设计不注册（例如 `tool-vscreen` 会写一条 warn 并跳过）。
 
 ## 如何启用
 
-插件本身是 npm 包（`defineTool` 注册），由 DSH 组合配置 `config/cordis.patch.yml` 的 `insert:` 注入：
+`config/cordis.patch.yml` 的 `insert:` 列出全部 5 个插件；构建时：
 
-```yaml
-- insert:
-    - id: tool-shizuku
-      name: '@deepseek-ai/dsh-tool-shizuku'
-    - id: tool-android
-      name: '@deepseek-ai/dsh-tool-android'
-```
+1. `dsh-patches/apply.mjs` 扫描 `plugins/dsh-tool-*`，把 `package.json` 里的包名写进 `@deepseek-ai/dsh` 的 `dependencies`；
+2. 把各插件的 `lib/` 和 `package.json` 复制到 `dshroot/lib/node_modules/@deepseek-ai/<插件名>/`（当前是 hoisted 扁平布局）；
+3. 引擎启动时按 `config/cordis.patch.yml` 挂载。
 
-- 开发时：包放在 `dshroot/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/` 下，并在 dsh 的 `package.json` dependencies 里声明
-- 打包时：随 `dsh-patches/overlay/` + `apply.sh` 归档进源码，build.sh 打进 APK
+修改插件后不需要手工编辑 DSH 的 `package.json`，重新构建即可。`plugins/` 是唯一真源，不要改 staging 或设备上的副本。
 
-## 审批策略
+## 权限与审批
 
-- 默认：在用户已授权的 Shizuku 通道下**自动执行**（无需逐次审批）
-- 恢复逐次确认：给 node 进程设环境变量 `SHIZUKU_APPROVE=ask`，此时 `dsh-tool-android` 的**危险操作**（install/uninstall/clear/grant/revoke/force_stop/put/tap/swipe/text/keyevent）会弹审批框
-
-## Android 兼容三修复（踩坑沉淀）
-
-1. **异步 `spawn` 而非 `spawnSync`**：同步执行会阻塞 node 事件循环，命令期间整个 DSH 后端（HTTP/WebSocket）卡死，前端报 `Failed to fetch`
-2. **`sanitizeEnv()`**：剥离 `LD_LIBRARY_PATH / LD_PRELOAD / LD_DEBUG`——DSH 运行时的自定义 `libz.so` 会污染系统 `app_process` 的链接，不剥离报 `cannot find libz.so from verneed[1]`
-3. **`ensureDexReadOnly()`**：每次执行前 `chmod 444` rish dex——Android 15 ART 拒绝加载"当前 uid 可写"的 dex（`Writable dex file is not allowed` → Abort）
+- App 启动引擎时注入 `ROOT_AVAILABLE`、`SHIZUKU_AVAILABLE` 等环境变量；用户在控制台「授予权限」页配置 Shizuku 或 root。
+- 默认在已授权通道下自动执行。设置 `SHIZUKU_APPROVE=ask` 后，`dsh-tool-android` 的危险操作和 `dsh-tool-shizuku` 的 shell 会逐次请求批准。
+- `android_accessibility_*` 工具还需要系统「无障碍服务」处于开启状态。
 
 ## 已知限制
 
-- **ColorOS 上 `pm install` 报 binder 限制**：安装 APK 需用户手动点装；`pm clear / uninstall` 可用
-- Shizuku shell 权限上限（uid=2000）：不能读其他 App 私有数据、不能改 /system 分区（详见 `docs/legacy/dev-guide-2026-09.md` 第九节）
+- `contenteditable`（DSH 聊天框、Slack 类）无法用无障碍写入：有特权时用 `shizuku_shell input keyevent 279`（粘贴剪贴板）或 `input text`，并且要先让输入框获得焦点。
+- `android_accessibility_wait_stable` 对聊天流、日志、动画等动态页面必然超时；要看界面用 `see` / `find_text`。
+- `android_vscreen_see` 没有 `region` 参数（传了会被忽略）；省内存请开小尺寸虚拟屏。
+- Shizuku 通道以 uid 2000 运行，不能读其他 App 的私有数据或改 `/system`；需要 root 的操作请授权 root。
+- ColorOS 上 `pm install` 可能受 binder 限制，需用户手动确认安装；`pm clear` / `uninstall` 通常可用。
 
-## 开发提示
+## 开发与验证
 
-- peerDependencies：`@deepseek-ai/dsh-tools`、`@deepseek-ai/cordis`（版本见各 package.json）
-- 调试 rish：`app_process -Djava.class.path=<rish dex> /system/bin --system --nice-name=rish rikka.shizuku.shell.ShizukuShellLoader -c "<命令>"`，环境变量 `RISH_APPLICATION_ID=com.deepseek.harness.community`
+- 每个插件的 `package.json` 声明 `@deepseek-ai/dsh-tools`、`@deepseek-ai/cordis` 等 peerDependencies；改完后重新构建，`esm-syntax-check.mjs` 会检查语法。
+- 工具名和描述要说清适用边界；回归用例见 [docs/TESTING.md](../docs/TESTING.md) 第 3 节。
+- 上游 Android 项目再更新这些插件时，先同步进 `plugins/` 并重新跑回归；否则构建出来的仍是本目录里的旧副本。
 
-## 来源与维护（本版 补充，2026-10-14 核对）
-
-本目录是**上游源码的副本**，不是持续自研的插件目录 —— 这里的"上游"指 **Android 上游项目
-（`woaiys3/deepseek-harness-android-app`，本仓库按版本同步它的源码）**，而不是 DSH 官方内核。
-
-核对到的事实：
-
-| 事实 | 证据 |
-|---|---|
-| 本目录 5 个插件随 `3819e7d「v1.19.0：同步源码」` 进来 | 该提交信息列明「相对上一次源码同步（v1.17.3）的主要变化：… 浏览器工具插件：`plugins/dsh-tool-browser/`」「四个插件（accessibility / android / shizuku / vscreen）描述与实现对齐」|
-| `dsh-tool-browser` 是**上游 v1.19.0 引入**的（不是本项目新增） | 上面那条同步提交；且它**不在**本仓库 pin 的上游 payload v1.17.3 里（实测条目数 0），也没有对应的自研记录 |
-| accessibility / android / shizuku / vscreen 在**上游 v1.17.3 的 payload 里就有** | 实测 pristine payload 的 `dshroot/lib/node_modules/@deepseek-ai/` 下这 4 个目录各 4 条目 |
-| 这 5 个包都**不属于 DSH 官方内核** | 官方 `deepseek-ai/deepseek-harness @ dsh-v0.2.0-rc.2` 的 338 个 `@deepseek-ai/*` 包里，`dsh-tool-*` 一族只有 ask-user / bash / fs / web / terminal / todo 等 24 个，android / shizuku / accessibility / vscreen / browser 一个都没有；npm 上 `@deepseek-ai/dsh-tool-browser` 也是 404 |
-| 上游最新 Release 是 **v1.19.0**（2026-10-05），本仓库 pin 的 payload 是 **v1.17.3**（2026-10-03） | GitHub Releases API 实测 |
-| 本仓库在上游实现上做过**改进与补充**（不是纯副本） | 例：`dsh-tool-android` 的 v1.24 气泡补丁（`android-app/build.sh` 的「插件同步」自检标记）；`CHANGES.md` 里历次插件侧改动 |
-
-**维护不变量**：`plugins/` 是这些插件在**本仓库的事实标准**——构建（`android-app/build.sh` 的
-「插件同步」段）会用 `plugins/dsh-tool-*` 覆盖内核树里同名包（hoisted 与 dsh 内嵌套两处）。
-因此上游再更新这些插件时，必须重新同步进 `plugins/`；否则构建出来的包仍是本目录里的旧副本。
-
-> 说明：上文第 1 节「本项目给 DeepSeek Harness 增加的**两个** Android 专属能力插件」是早期说法
-> （本项目早期是独立 Android 构建，后来转为跟随上游源码按版本同步）。**维护者已澄清的真实情况是：
-> 这些插件包的源码大部分来自上游仓库，本仓库在其上做了改进与补充**（如 `dsh-tool-android` 的
-> v1.24 结构化气泡补丁 —— 构建自检就盯着 `v1.24 bubble: 结构化 state/tool` 这个标记；
-> 以及 `plugins/` 里对上游实现的若干修复）。归属上有疑问时，以本节的实测事实 + 上游对应版本源码为准。
+> 旧的「来源与维护」核对表已移到 [HISTORY.md](HISTORY.md)。

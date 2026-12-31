@@ -11,7 +11,7 @@
 | 2 | [BUILD.md](BUILD.md) | 从零准备环境 → `bash tools/build-apk.sh` 出包（含模拟器包） |
 | 3 | [TESTING.md](TESTING.md) | 模拟器/真机测试方法、日志与取证方法、工具回归清单 |
 | 4 | [OPS.md](OPS.md) | 端口/令牌/日志/完整性自愈/重启脚本等运维手册 |
-| 5 | [RELEASE.md](RELEASE.md) | 改版本号 → 出 arm64 两包 → 上传 Release（慢网用 curl 直传） |
+| 5 | [RELEASE.md](RELEASE.md) | 出三包、核验 SHA-256、验收与发布注意事项 |
 | 6 | [DEVELOPMENT.md](DEVELOPMENT.md) | 常见改动的落点：Java / 插件 / 前端补丁 / 控制台 / 主题 |
 | 7 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | 用户可自助的排查步骤 + 开发侧已知坑 |
 
@@ -21,8 +21,12 @@
 |---|---|
 | `tools/build-apk.sh` | 构建单个包（`--emulator` / `--original-look` / `--out`） |
 | `tools/build-release.sh` | 一次出三包（arm64 / arm64-original-look / x86_64） |
-| `tools/release-upload.sh` | 慢网用 curl 直传 Release 资产（`gh` 卡住时用） |
+| `tools/release-upload.sh` | 远端发布脚本，会修改 Release 资产 |
 | `tools/release-check.sh` | 核对 Release 是否已发布 + 资产列表 |
+| `tools/test-emulator.mjs` | 在已启动的模拟器上检查安装包、WebView、工作区运行时和终端命令 |
+| `tools/test-kernel.mjs` | 不需要设备的内核补丁/插件声明回归 |
+| `tools/overlay-drift.sh` | 校验 `changes/` 补丁与 staging 内核树一致 |
+| `tools/check-doc-links.sh` | 检查文档中的相对链接 |
 | `tools/emu-start.sh` | 启动模拟器（带 guest 库补齐） |
 | `tools/emu-shizuku.sh` | 模拟器上拉起 Shizuku server |
 | `tools/emu-skip-setup.sh` | 跳过首次引导（仅测试用） |
