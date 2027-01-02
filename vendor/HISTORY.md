@@ -2,6 +2,13 @@
 
 > 以下是按时间保留的历史记录，当前内置版本与更新步骤以 [README.md](README.md) 为准。
 
+## 0.6.6（2027-01-02）
+
+- 从 npm 发布包 `@blue-soda/dsh-remote@0.6.6` 替换内置包（`dist` 与本地源码构建产物一致），保留原有 `node_modules`（运行时依赖未变）。
+- 替换后重新打 Android 的 `webServer` 注入补丁；`tools/test-kernel.mjs` 通过。
+- 0.6.6 启用 Host/浏览器桥的 P2P（WebRTC）传输与连接状态显示；自建 Server 需同步升级到 0.6.6+，旧 Server/Client 保持 Relay。
+- 模拟器 1.27.0 验证：从 1.26.1（remote 0.6.3）覆盖安装后自动升级到 0.6.6，插件页显示 v0.6.6，remote 正常加载。
+
 ## 0.6.3（2026-12-31）
 
 - 从本机 `ds-harness-remote` 源码仓库的 `packages/plugin` 构建产物替换内置包；包含 DSH 0.4.0-rc.2 适配，并移除 Android 客户端（Android 端继续作为 Host）。

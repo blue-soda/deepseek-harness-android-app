@@ -2,7 +2,7 @@
 
 Android 社区版将 DSH 的 Node 引擎、Web 前端和 Android 工具打进同一 APK。Java 外壳在本机启动引擎，WebView 连接本地服务。部分手机操作需授权无障碍、Shizuku 或 root。
 
-本分支源自 `woaiys3/deepseek-harness-android-app`。当前构建为 **1.26.1-community**，内核为 **DSH 0.4.0-rc.2**（候选版）。构建与验证方法见[文档索引](docs/README.md)。
+本分支源自 `woaiys3/deepseek-harness-android-app`。当前构建为 **1.27.0-community**，内核为 **DSH 0.4.0-rc.2**（候选版）。构建与验证方法见[文档索引](docs/README.md)。
 
 ## 特性
 

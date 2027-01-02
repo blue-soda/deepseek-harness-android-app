@@ -1,3 +1,8 @@
+## v1.27.0-community（2027-01-02）
+
+- 内置 remote 插件升级到 **0.6.6**（npm 发布包 `@blue-soda/dsh-remote@0.6.6`）：Host 与浏览器桥启用 P2P（WebRTC）传输并显示连接状态，包含 0.6.4–0.6.6 的消息通道、会话续期与浏览器桥修复；内置 `dist/index.js` 重新打上 Android `webServer` 注入补丁，`tools/test-kernel.mjs` 通过。自建 Server 需同步升级到 0.6.6+ 才会启用 P2P，旧 Server/Client 保持 Relay。
+- 模拟器验证（x86_64，1.27.0）：从 1.26.1（remote 0.6.3）覆盖安装后，profile 自动升级为 `@blue-soda/dsh-remote 0.6.6`，日志显示 `remote plugin profile: installed @blue-soda/dsh-remote 0.6.6`，插件页显示 `DeepSeek Remote v0.6.6` 并可停用/设置；remote 正常加载并输出 host identity ready（未登录，控制连接按预期报 `ACCOUNT_AUTH_REQUIRED`），无 WebServer 注入错误。
+
 ## v1.26.1-community（2026-12-31）
 
 - 修复重新安装/覆盖安装后 remote 插件版本可能仍是旧的、且在 DSH 插件页不可见的问题：App 启动时把内置 remote 复制到 profile 的 `node_modules/@blue-soda/dsh-remote`，写入 `dependencies` 与 `dsh.profile.bundles`；已装版本低于内置 0.6.3 时覆盖，用户安装的更新版本保留，复制失败则退回内置 bundle。

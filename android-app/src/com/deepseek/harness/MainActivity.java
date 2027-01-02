@@ -1627,7 +1627,7 @@ public class MainActivity extends Activity {
             }
             File parent = scoped.getParentFile();
             if (parent != null && !parent.exists() && !parent.mkdirs()) return false;
-            // 先复制到临时目录再改名，避免半棵树被当成“已安装 0.6.3”。
+            // 先复制到临时目录再改名，避免半棵树被当成“已安装内置版本”。
             File tmp = new File(parent, "dsh-remote.dsh-install");
             deleteRecursive(tmp);
             copyTree(seed, tmp);

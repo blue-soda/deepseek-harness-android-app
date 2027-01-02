@@ -23,7 +23,7 @@ Check the plugin manager for an existing Remote installation before adding this 
 Add the current package version to the `web` profile, then restart Harness:
 
 ```sh
-dsh plugin --profile web add -w @blue-soda/dsh-remote@0.6.3
+dsh plugin --profile web add -w @blue-soda/dsh-remote@0.6.6
 ```
 
 ### dsh-TUI Host
@@ -31,7 +31,7 @@ dsh plugin --profile web add -w @blue-soda/dsh-remote@0.6.3
 Remote can also run as a Host in a terminal-only [dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI) profile:
 
 ```sh
-dsh plugin --profile dsh-tui add -w @blue-soda/dsh-remote@0.6.3
+dsh plugin --profile dsh-tui add -w @blue-soda/dsh-remote@0.6.6
 ```
 
 After starting dsh-TUI, manage Remote with `/remote`, `/remote login`, `/remote status`, and `/remote logout`.
@@ -54,7 +54,7 @@ After starting dsh-TUI, manage Remote with `/remote`, `/remote login`, `/remote 
 
 ## Compatibility
 
-Remote `0.6.3` targets DeepSeek Harness `0.4.0-rc.2` and keeps `dsh-v0.3.0-rc.5` support. Both peers should use compatible Harness versions. The plugin keeps the V3 Remote capability for modern Typert hosts, including 0.3.0-rc.5, and retains adapters for older Typert and ApiProxy hosts. See the [compatibility guide](https://github.com/blue-soda/ds-harness-remote/blob/main/docs/compatibility.md) for details.
+Remote `0.6.6` targets DeepSeek Harness `0.4.0-rc.2` and keeps `dsh-v0.3.0-rc.5` support. Both peers should use compatible Harness versions. The plugin keeps the V3 Remote capability for modern Typert hosts, including 0.3.0-rc.5, and retains adapters for older Typert and ApiProxy hosts. See the [compatibility guide](https://github.com/blue-soda/ds-harness-remote/blob/main/docs/compatibility.md) for details.
 
 ## Codex history diagnostics
 
@@ -68,9 +68,9 @@ It then writes `codex-history-cache-stats.json` under `$DSH_HOME` (default `~/.d
 
 ## Self-hosted Server
 
-This repository includes a self-hosted, Relay-only Server in [`apps/server`](https://github.com/blue-soda/ds-harness-remote/tree/main/apps/server) that supports multiple accounts, with devices and tokens namespaced per account. `DSH_SERVER_ACCOUNT` and `DSH_SERVER_PASSWORD` configure a seed account; the Server has no human web login, and a Host authorizes with the DeepSeek account DSH is already using (`DSH_SERVER_DEEPSEEK_LOGIN=on`). It provides device credentials, encrypted Control/Noise forwarding, Relay, a device-status page, and the account-level browser workspace at `/app/remote/` with an installable PWA manifest.
+This repository includes a self-hosted Server in [`apps/server`](https://github.com/blue-soda/ds-harness-remote/tree/main/apps/server) that supports multiple accounts, with devices and tokens namespaced per account. `DSH_SERVER_ACCOUNT` and `DSH_SERVER_PASSWORD` configure a seed account; the Server has no human web login, and a Host authorizes with the DeepSeek account DSH is already using (`DSH_SERVER_DEEPSEEK_LOGIN=on`). It provides device credentials, encrypted Control/Noise forwarding, WebRTC signaling, per-link ICE/TURN configuration, Relay, a device-status page, and the account-level browser workspace at `/app/remote/` with an installable PWA manifest. WebRTC is enabled by default since 0.6.6; set `DSH_SERVER_WEBRTC=off` for relay-only operation.
 
-A Host that is already authorized to an account keeps a long-lived browser workspace link and QR code behind a compact Remote panel button. The Host generates a 256-bit key locally and registers only its SHA-256 digest with the Server. Opening the link creates a 30-day browser session; the browser then lists the account's Hosts and loads the selected Host's own DSH Web frontend through Relay. The DeepSeek token never enters the browser. Regenerating the link in the plugin rotates the key and revokes every browser session opened from the old link; deleting the Host in `/app/remote/` disconnects it and revokes its sessions. The trust boundary is documented in [Browser workspace](https://github.com/blue-soda/ds-harness-remote/blob/main/docs/browser-workspace.md). The Server does not include the upstream custom Remote Web site, Admin, or WebRTC/TURN deployment.
+A Host that is already authorized to an account keeps a long-lived browser workspace link and QR code behind a compact Remote panel button. The Host generates a 256-bit key locally and registers only its SHA-256 digest with the Server. Opening the link creates a 30-day browser session; the browser then lists the account's Hosts and loads the selected Host's own DSH Web frontend over the Server-to-Host link, preferring WebRTC LAN/P2P/TURN and falling back to Relay. The browser workspace shows the active mode at the top; the browser itself still connects to the Server over HTTPS/WSS. The DeepSeek token never enters the browser. Regenerating the link in the plugin rotates the key and revokes every browser session opened from the old link; deleting the Host in `/app/remote/` disconnects it and revokes its sessions. The trust boundary is documented in [Browser workspace](https://github.com/blue-soda/ds-harness-remote/blob/main/docs/browser-workspace.md). The Server does not include the upstream custom Remote Web site or Admin.
 
 ## Security boundary
 

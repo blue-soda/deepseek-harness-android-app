@@ -10,7 +10,7 @@
 
 | 插件 | 版本 | 来源 | 说明 |
 |---|---|---|---|
-| `ds-harness-remote` | **0.6.3** | `@blue-soda/dsh-remote`（本机源码构建，npm 同版本当时仍在传播） | 远程访问 Host 插件；0.6.3 起客户端为桌面 / 浏览器 PWA，Android 端作为 Host。自带 `dist/index.js`、`dist/client.js`、`dist/client.github.js`；`node_modules/` 内含 `@deepseek-ai/schemastery`、`qrcode`、`werift`、`ws`、`zod` 等运行时依赖。 |
+| `ds-harness-remote` | **0.6.6** | `@blue-soda/dsh-remote`（npm 发布包） | 远程访问 Host 插件；0.6.3 起客户端为桌面 / 浏览器 PWA，Android 端作为 Host；0.6.6 启用 Host/浏览器桥的 P2P（WebRTC）传输。自带 `dist/index.js`、`dist/client.js`、`dist/client.github.js`；`node_modules/` 内含 `@deepseek-ai/schemastery`、`qrcode`、`werift`、`ws`、`zod` 等运行时依赖。 |
 
 历史更新记录（含 0.4.x–0.6.x 的踩坑与校验）见 [HISTORY.md](HISTORY.md)。
 
