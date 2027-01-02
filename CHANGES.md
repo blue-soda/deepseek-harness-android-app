@@ -1,6 +1,7 @@
 ## v1.27.0-community（2027-01-02）
 
 - 内置 remote 插件升级到 **0.6.6**（npm 发布包 `@blue-soda/dsh-remote@0.6.6`）：Host 与浏览器桥启用 P2P（WebRTC）传输并显示连接状态，包含 0.6.4–0.6.6 的消息通道、会话续期与浏览器桥修复；内置 `dist/index.js` 重新打上 Android `webServer` 注入补丁，`tools/test-kernel.mjs` 通过。自建 Server 需同步升级到 0.6.6+ 才会启用 P2P，旧 Server/Client 保持 Relay。
+- 修复悬浮窗面板一直停在「引擎状态检测中」：DSH 0.4 起未带 token 访问 `/` 返回 401、正文为 `unauthorized`，旧探测按旧文案 `dsh web authentication required` 判失败；改为与主界面一致的「端口在监听即运行」，且每次探测完成都写入探测时间。模拟器验证：`overlayEngineUp=true`，面板显示「● 引擎运行中…」。
 - 模拟器验证（x86_64，1.27.0）：从 1.26.1（remote 0.6.3）覆盖安装后，profile 自动升级为 `@blue-soda/dsh-remote 0.6.6`，日志显示 `remote plugin profile: installed @blue-soda/dsh-remote 0.6.6`，插件页显示 `DeepSeek Remote v0.6.6` 并可停用/设置；remote 正常加载并输出 host identity ready（未登录，控制连接按预期报 `ACCOUNT_AUTH_REQUIRED`），无 WebServer 注入错误。
 
 ## v1.26.1-community（2026-12-31）

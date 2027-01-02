@@ -531,11 +531,13 @@ public class OverlayService extends Service {
                     final boolean up = engineAlive(enginePort);
                     if (up && scanSessions) {
                         activeSessions = scanActiveSessions();
-                        lastProbeAt = System.currentTimeMillis();
                     }
                     handler.post(new Runnable() {
                         @Override public void run() {
                             if (!isRunning) return;
+                            // v1.27：每次探测完成都记时间 —— 原先只在“引擎在跑且顺带扫会话”时写，
+                            // 探测失败时永远停在「引擎状态检测中」。
+                            lastProbeAt = System.currentTimeMillis();
                             engineUp = up;
                             updateEngineStatusUi();
                             // v1.21（需求 2）：空闲超过 IDLE_FISH_MS → 摸鱼中…（只在没有活跃状态时补）
@@ -1620,10 +1622,7 @@ public class OverlayService extends Service {
 
     // ==================== 引擎探测 / AI 会话状态 ====================
 
-    /** 探测引擎是否在跑。
-     *  v1.13：0.1.5 起首页需要一次性 token —— 不带 token 返回 401 + 纯文本
-     *  “dsh web authentication required…”，带有效 token 返回 303 跳转；两种都说明“引擎在跑”。 */
-    /** TCP 端口是否在监听（400ms）。HTTP 探测超时时用它兜底，避免误报"引擎未运行"。 */
+    /** TCP 端口是否在监听（400ms）。 */
     private boolean enginePortOpen(int port) {
         java.net.Socket s = null;
         try {
@@ -1637,52 +1636,17 @@ public class OverlayService extends Service {
         }
     }
 
+    /**
+     * 探测引擎是否在跑。
+     *
+     * v1.27：与 MainActivity.engineUpSoft 同一判据 —— 端口在监听就算活着。
+     * 背景（维护者实测）：DSH 0.4 起未带 token 访问 `/` 返回 401、正文是 `unauthorized`；
+     * 旧实现按 401 正文里的旧文案 `dsh web authentication required` 判定，会把正常运行的引擎
+     * 判成未运行；而 lastProbeAt 只在判定成功时写入 → 悬浮窗面板永远停在「引擎状态检测中」。
+     * 端口只在引擎 listen 后才打开，TCP 探测也不受引擎忙闲导致的 HTTP 排队影响。
+     */
     private boolean engineAlive(int port) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/").openConnection();
-            c.setConnectTimeout(1200);
-            c.setReadTimeout(1500);
-            c.setRequestProperty("User-Agent", "dsh-overlay-probe");
-            c.setInstanceFollowRedirects(false);
-            int code = c.getResponseCode();
-            if (code == 303 || code == 302) return true;
-            if (code == 401) return bodyContains(c, "dsh web authentication required");
-            if (code < 200 || code >= 500) return false;
-            InputStream in = c.getInputStream();
-            ByteArrayOutputStream body = new ByteArrayOutputStream();
-            byte[] chunk = new byte[8192];
-            int total = 0;
-            int r;
-            while ((r = in.read(chunk)) > 0 && total < 262144) {
-                body.write(chunk, 0, r);
-                total += r;
-            }
-            try { in.close(); } catch (Throwable ignored) {}
-            return body.toString("UTF-8").contains("<title>DeepSeek Harness</title>");
-        } catch (Throwable t) {
-            // v1.26：HTTP 探测失败（超时/连接被拒）时，端口还在监听就算活着
-            return enginePortOpen(port);
-        } finally {
-            if (c != null) c.disconnect();
-        }
-    }
-
-    /** 读一小段响应正文（401 的正文在错误流里）。 */
-    private boolean bodyContains(HttpURLConnection c, String needle) {
-        try {
-            InputStream in = null;
-            try { in = c.getInputStream(); } catch (Throwable t) { in = c.getErrorStream(); }
-            if (in == null) return false;
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[2048];
-            int r;
-            while ((r = in.read(buf)) > 0 && out.size() < 8192) out.write(buf, 0, r);
-            try { in.close(); } catch (Throwable ignored) {}
-            return out.toString("UTF-8").contains(needle);
-        } catch (Throwable t) {
-            return false;
-        }
+        return enginePortOpen(port);
     }
 
     /**
